@@ -14,6 +14,7 @@ import com.parking.parkinglot.dto.CreateParkingLotRequest;
 import com.parking.parkinglot.dto.UpdateParkingLotRequest;
 import com.parking.parkinglot.entity.ParkingLotStatus;
 import com.parking.parkinglot.repository.ParkingLotRepository;
+import com.parking.pricing.repository.PricingRuleRepository;
 import com.parking.user.entity.User;
 import com.parking.user.entity.UserRole;
 import com.parking.user.entity.UserStatus;
@@ -57,6 +58,9 @@ class VehicleAndFacilityFlowTest {
     private ParkingLotRepository parkingLotRepository;
 
     @Autowired
+    private PricingRuleRepository pricingRuleRepository;
+
+    @Autowired
     private AuditLogRepository auditLogRepository;
 
     @Autowired
@@ -74,6 +78,7 @@ class VehicleAndFacilityFlowTest {
     void setUp() {
         jdbcTemplate.update("delete from parking_sessions");
         auditLogRepository.deleteAll();
+        pricingRuleRepository.deleteAll();
         vehicleRepository.deleteAll();
         parkingLotRepository.deleteAll();
         userRepository.deleteAll();

@@ -54,6 +54,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, ApiPaths.BASE + "/parking-lots/**")
                         .hasAnyRole("ADMIN", "ATTENDANT")
                         .requestMatchers(ApiPaths.BASE + "/parking-lots/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, ApiPaths.BASE + "/pricing-rules/**")
+                        .hasAnyRole("ADMIN", "ATTENDANT")
+                        .requestMatchers(ApiPaths.BASE + "/pricing-rules/**").hasRole("ADMIN")
                         .requestMatchers(ApiPaths.BASE + "/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

@@ -69,6 +69,16 @@ Phase 3 coverage:
 - Administrators can create and update facilities, including status changes
 - Occupancy counts only active or awaiting-payment sessions
 
-Tests seed temporary users, vehicles, facilities and sessions in the isolated schema and clean them up before each test.
+Phase 4 coverage:
 
-Future phases will add pricing, check-in, QR ticket, payment, callback and transaction-rollback tests.
+- Administrators can create, update and change the status of pricing rules
+- Effective dates are displayed in Africa/Nairobi
+- Overlapping periods for the same facility and vehicle category return a conflict
+- Adjacent periods and different vehicle categories are allowed
+- Invalid periods and invalid rate values are rejected
+- Attendants can read pricing rules but cannot modify them
+- Editing a pricing rule leaves existing session snapshots unchanged
+
+Tests seed temporary users, vehicles, facilities, pricing rules and sessions in the isolated schema and clean them up before each test.
+
+Future phases will add check-in, QR ticket, payment, callback and transaction-rollback tests.

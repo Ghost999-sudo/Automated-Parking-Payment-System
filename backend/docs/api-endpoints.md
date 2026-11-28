@@ -58,8 +58,8 @@ Login response data:
     "phone": null,
     "role": "ADMIN",
     "status": "ACTIVE",
-    "createdAt": "2026-11-28T15:30:00+03:00[Africa/Nairobi]",
-    "updatedAt": "2026-11-28T15:30:00+03:00[Africa/Nairobi]"
+    "createdAt": "2026-11-28T15:30:00+03:00",
+    "updatedAt": "2026-11-28T15:30:00+03:00"
   }
 }
 ```
@@ -87,6 +87,27 @@ Vehicle search uses `GET /vehicles?plateNumber=KDA123A`. Registration numbers ar
 Facility occupancy is calculated as:
 
 `availableSpaces = max(0, totalCapacity - count(ACTIVE or AWAITING_PAYMENT sessions))`
+
+## Phase 4 availability
+
+| Method | Endpoint | Access |
+|---|---|---|
+| `GET` | `/api/v1/pricing-rules` | `ADMIN`, `ATTENDANT` |
+| `POST` | `/api/v1/pricing-rules` | `ADMIN` |
+| `GET` | `/api/v1/pricing-rules/{id}` | `ADMIN`, `ATTENDANT` |
+| `PUT` | `/api/v1/pricing-rules/{id}` | `ADMIN` |
+| `PATCH` | `/api/v1/pricing-rules/{id}/status` | `ADMIN` |
+
+Effective periods are treated as half-open intervals: `[effectiveFrom, effectiveUntil)`. A null `effectiveUntil` means the rule remains effective indefinitely. Overlapping periods are rejected for the same facility and vehicle category, regardless of status. Adjacent periods where one rule's `effectiveUntil` equals another's `effectiveFrom` are allowed.
+
+Validation rules:
+
+- `hourlyRate > 0` with at most two decimal places
+- `gracePeriodMinutes >= 0`
+- `billingIncrementMinutes >= 1`
+- `effectiveUntil > effectiveFrom` when supplied
+
+Editing or deactivating a pricing rule never changes values already copied into parking sessions.
 
 `/v3/api-docs` and Swagger UI are public. CORS preflight from `http://localhost:5173` is allowed.
 

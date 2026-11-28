@@ -14,7 +14,7 @@ The authoritative functional reference is [`../backend.md`](../backend.md). The 
 
 ## Current status
 
-Phases 1, 2 and 3 are implemented.
+Phases 1 through 4 are implemented.
 
 Phase 1 (backend foundation):
 
@@ -51,7 +51,16 @@ Phase 3 (vehicle and facility management):
 - Audit records for vehicle and facility changes
 - Role enforcement for `ADMIN`, `ATTENDANT` and `OWNER`
 
-Pricing, session, ticket, payment, wallet and reporting endpoints remain for later phases. Vehicle parking history is introduced with the session module.
+Phase 4 (pricing management):
+
+- Pricing-rule create, read, update and status endpoints
+- Vehicle-category-specific hourly rates
+- Grace-period and billing-increment validation
+- Effective-date windows with overlap protection per facility and vehicle category
+- Audit records for pricing changes
+- Session pricing snapshots remain unchanged when a rule is edited
+
+Session, ticket, payment, wallet and reporting endpoints remain for later phases. Vehicle parking history is introduced with the session module.
 
 ## Documentation
 

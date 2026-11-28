@@ -64,6 +64,15 @@ Each module may contain controllers, services, repositories, entities, DTOs, map
 | `CurrentUserProvider` | Shared resolver for the authenticated JWT principal |
 | `EntityRefresher` | Reloads database-managed timestamp columns after writes |
 
+## Phase 4 components
+
+| Component | Responsibility |
+|---|---|
+| `PricingRule` / `PricingRuleStatus` | JPA mapping of the existing `pricing_rules` table |
+| `PricingRuleRepository` | Rule persistence and effective-period overlap query |
+| `PricingRuleService` | Rate validation, period validation, overlap checks and audit records |
+| `PricingRuleController` | Pricing-rule CRUD and status endpoints |
+
 ## Time policy
 
 - Backend-generated timestamps use a UTC `Clock`.
@@ -83,5 +92,7 @@ All `/api/v1/**` endpoints require authentication by default. Only login, Swagge
 | `/api/v1/vehicles/**` writes | `ADMIN`, `ATTENDANT` |
 | `/api/v1/parking-lots/**` reads | `ADMIN`, `ATTENDANT` |
 | `/api/v1/parking-lots/**` writes | `ADMIN` |
+| `/api/v1/pricing-rules/**` reads | `ADMIN`, `ATTENDANT` |
+| `/api/v1/pricing-rules/**` writes | `ADMIN` |
 
 Every JWT request resolves the current user from the database, so deactivation or role changes take effect immediately. Passwords are hashed with BCrypt. JWT secret and all database credentials are supplied through environment variables and are never committed.

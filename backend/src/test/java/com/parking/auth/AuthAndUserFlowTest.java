@@ -18,6 +18,7 @@ import com.parking.user.entity.UserRole;
 import com.parking.user.entity.UserStatus;
 import com.parking.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -53,11 +54,19 @@ class AuthAndUserFlowTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     private User admin;
     private User owner;
 
     @BeforeEach
     void setUp() {
+        // Clean every dependent table in FK-safe order so the suite is independent of class order.
+        jdbcTemplate.update("delete from parking_sessions");
+        jdbcTemplate.update("delete from pricing_rules");
+        jdbcTemplate.update("delete from vehicles");
+        jdbcTemplate.update("delete from parking_lots");
         auditLogRepository.deleteAll();
         userRepository.deleteAll();
 
