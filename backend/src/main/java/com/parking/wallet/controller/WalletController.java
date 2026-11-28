@@ -3,16 +3,15 @@ package com.parking.wallet.controller;
 import com.parking.auth.security.CurrentUserProvider;
 import com.parking.common.constants.ApiPaths;
 import com.parking.common.response.ApiResponse;
-import com.parking.payment.mpesa.MpesaGateway;
 import com.parking.wallet.dto.DepositRequest;
 import com.parking.wallet.dto.DepositResponse;
 import com.parking.wallet.dto.WalletResponse;
 import com.parking.wallet.dto.WalletTransactionResponse;
+import com.parking.wallet.service.WalletDepositService;
 import com.parking.wallet.service.WalletService;
 import jakarta.validation.Valid;
 import java.time.Clock;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,17 +24,17 @@ public class WalletController {
     private static final String CURRENCY = "KES";
 
     private final WalletService walletService;
-    private final MpesaGateway mpesaGateway;
+    private final WalletDepositService walletDepositService;
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
 
     public WalletController(
             WalletService walletService,
-            MpesaGateway mpesaGateway,
+            WalletDepositService walletDepositService,
             CurrentUserProvider currentUserProvider,
             Clock clock) {
         this.walletService = walletService;
-        this.mpesaGateway = mpesaGateway;
+        this.walletDepositService = walletDepositService;
         this.currentUserProvider = currentUserProvider;
         this.clock = clock;
     }
@@ -60,22 +59,16 @@ public class WalletController {
     @PostMapping(ApiPaths.BASE + "/wallet/deposit")
     public ResponseEntity<ApiResponse<DepositResponse>> deposit(@Valid @RequestBody DepositRequest request) {
         Long ownerId = currentUserProvider.require().userId();
-        walletService.getOrCreate(ownerId);
-        String idempotencyKey = UUID.randomUUID().toString();
-        MpesaGateway.StkPushResult result = mpesaGateway.stkPush(
-                request.phoneNumber(),
-                request.amount(),
-                "WALLET-" + ownerId,
-                "Wallet deposit",
-                idempotencyKey);
+        WalletDepositService.DepositInitiation initiation = walletDepositService.initiate(
+                ownerId, request.amount(), request.phoneNumber());
         return ResponseEntity.ok(ApiResponse.success(
                 "Wallet deposit initiated",
                 new DepositResponse(
-                        result.checkoutRequestId(),
-                        result.merchantRequestId(),
-                        request.amount(),
+                        initiation.checkoutRequestId(),
+                        initiation.merchantRequestId(),
+                        initiation.amount(),
                         CURRENCY,
-                        result.responseCode()),
+                        initiation.responseCode()),
                 clock));
     }
 }

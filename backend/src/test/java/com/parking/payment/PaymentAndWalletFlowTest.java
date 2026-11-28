@@ -25,8 +25,16 @@ import com.parking.wallet.repository.WalletRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,6 +89,7 @@ class PaymentAndWalletFlowTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("delete from payment_callbacks");
+        jdbcTemplate.update("delete from wallet_deposit_requests");
         jdbcTemplate.update("delete from wallet_transactions");
         jdbcTemplate.update("delete from payments");
         jdbcTemplate.update("delete from ticket_events");
@@ -353,6 +362,118 @@ class PaymentAndWalletFlowTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void concurrentCashPaymentsCannotExceedTheAmountDue() throws Exception {
+        String staffToken = login("phase6-attendant@test.local");
+        long sessionId = quotedSession(staffToken, owner.getUserId(), "KDC908H");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            Callable<Integer> pay = () -> {
+                start.await();
+                return mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of(
+                                        "sessionId", sessionId, "amount", 200))))
+                        .andReturn().getResponse().getStatus();
+            };
+            Future<Integer> first = pool.submit(pay);
+            Future<Integer> second = pool.submit(pay);
+            start.countDown();
+
+            assertThat(List.of(
+                            first.get(30, TimeUnit.SECONDS),
+                            second.get(30, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        mockMvc.perform(get(ApiPaths.BASE + "/payments")
+                        .param("sessionId", String.valueOf(sessionId))
+                        .param("status", "SUCCESS")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+    }
+
+    @Test
+    void concurrentDuplicateCallbacksAreProcessedOnce() throws Exception {
+        String ownerToken = login("phase6-owner@test.local");
+        String staffToken = login("phase6-attendant@test.local");
+        long sessionId = quotedSession(staffToken, owner.getUserId(), "KDC909J");
+        String reference = initiateMpesa(ownerToken, sessionId, "dup-callback");
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        List<String> messages = new ArrayList<>();
+
+        try {
+            Callable<String> send = () -> {
+                start.await();
+                String body = callback("dup-callback-event", reference, "0", 200, null, "DUP-RECEIPT")
+                        .andReturn().getResponse().getContentAsString();
+                return objectMapper.readTree(body).path("data").path("message").asText();
+            };
+            Future<String> first = pool.submit(send);
+            Future<String> second = pool.submit(send);
+            start.countDown();
+            messages.add(first.get(30, TimeUnit.SECONDS));
+            messages.add(second.get(30, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(messages).contains("Duplicate callback ignored");
+        Integer callbackCount = jdbcTemplate.queryForObject(
+                "select count(*) from payment_callbacks where provider_event_id = ?",
+                Integer.class,
+                "dup-callback-event");
+        assertThat(callbackCount).isEqualTo(1);
+
+        mockMvc.perform(get(ApiPaths.BASE + "/payments")
+                        .param("sessionId", String.valueOf(sessionId))
+                        .param("status", "SUCCESS")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
+    }
+
+    @Test
+    void walletDepositCreditsOnlyTheInitiatedAmountAndOwner() throws Exception {
+        String ownerToken = login("phase6-owner@test.local");
+        String otherOwnerToken = login("phase6-other-owner@test.local");
+
+        String wrongAmountReference = initiateDeposit(ownerToken, "deposit-wrong-amount", 500);
+        callback("deposit-wrong-amount-event", wrongAmountReference, "0", 900,
+                        "WALLET-" + owner.getUserId(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.processingStatus").value("FAILED"));
+        assertThat(walletBalance(ownerToken)).isEqualByComparingTo(BigDecimal.ZERO);
+
+        String wrongOwnerReference = initiateDeposit(ownerToken, "deposit-wrong-owner", 500);
+        callback("deposit-wrong-owner-event", wrongOwnerReference, "0", 500,
+                        "WALLET-" + otherOwner.getUserId(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.processingStatus").value("FAILED"));
+        assertThat(walletBalance(ownerToken)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(walletBalance(otherOwnerToken)).isEqualByComparingTo(BigDecimal.ZERO);
+
+        String validReference = initiateDeposit(ownerToken, "deposit-valid", 500);
+        callback("deposit-valid-event", validReference, "0", 500,
+                        "WALLET-" + owner.getUserId(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.processingStatus").value("PROCESSED"));
+        assertThat(walletBalance(ownerToken)).isEqualByComparingTo(BigDecimal.valueOf(500));
+    }
+
     private BigDecimal walletBalance(String token) throws Exception {
         MvcResult result = mockMvc.perform(get(ApiPaths.BASE + "/wallet")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -432,6 +553,19 @@ class PaymentAndWalletFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.quotedFee").isNumber());
         return sessionId;
+    }
+
+    private String initiateDeposit(String token, String idempotencyHint, int amount) throws Exception {
+        MvcResult result = mockMvc.perform(post(ApiPaths.BASE + "/wallet/deposit")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "amount", amount, "phoneNumber", "254712345678"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkoutRequestId").isString())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data").path("checkoutRequestId").asText();
     }
 
     private String initiateMpesa(String token, long sessionId, String idempotencyHint) throws Exception {

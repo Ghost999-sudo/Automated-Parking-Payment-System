@@ -29,10 +29,19 @@ class DatabaseConfigurationTest {
     @Test
     void flywayBaselinesTheExistingSchemaAtVersionOne() {
         Integer baselineVersion = jdbcTemplate.queryForObject(
-                "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1",
+                "SELECT MIN(version) FROM flyway_schema_history WHERE success = 1",
                 Integer.class);
 
         assertThat(baselineVersion).isEqualTo(1);
+    }
+
+    @Test
+    void walletDepositMigrationIsApplied() {
+        Integer depositMigration = jdbcTemplate.queryForObject(
+                "SELECT version FROM flyway_schema_history WHERE version = 2 AND success = 1",
+                Integer.class);
+
+        assertThat(depositMigration).isEqualTo(2);
     }
 
     @Test

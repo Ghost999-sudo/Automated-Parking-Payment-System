@@ -10,13 +10,10 @@ import com.parking.payment.dto.InitiatePaymentRequest;
 import com.parking.payment.dto.NormalizedCallback;
 import com.parking.payment.dto.PaymentResponse;
 import com.parking.payment.dto.RecordCashPaymentRequest;
-import com.parking.payment.entity.CallbackProcessingStatus;
 import com.parking.payment.entity.Payment;
-import com.parking.payment.entity.PaymentCallback;
 import com.parking.payment.entity.PaymentMethod;
 import com.parking.payment.entity.PaymentStatus;
 import com.parking.payment.mpesa.MpesaGateway;
-import com.parking.payment.repository.PaymentCallbackRepository;
 import com.parking.payment.repository.PaymentRepository;
 import com.parking.session.entity.ParkingSession;
 import com.parking.session.entity.ParkingSessionStatus;
@@ -33,12 +30,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -54,7 +51,7 @@ public class PaymentService {
     private static final String PROVIDER = "MPESA";
 
     private final PaymentRepository paymentRepository;
-    private final PaymentCallbackRepository callbackRepository;
+    private final PaymentCallbackService callbackService;
     private final ParkingSessionRepository sessionRepository;
     private final VehicleRepository vehicleRepository;
     private final WalletService walletService;
@@ -68,7 +65,7 @@ public class PaymentService {
 
     public PaymentService(
             PaymentRepository paymentRepository,
-            PaymentCallbackRepository callbackRepository,
+            PaymentCallbackService callbackService,
             ParkingSessionRepository sessionRepository,
             VehicleRepository vehicleRepository,
             WalletService walletService,
@@ -80,7 +77,7 @@ public class PaymentService {
             @Qualifier("displayTimeZone") ZoneId displayTimeZone,
             @Value("${parking.mpesa.callback-secret:}") String callbackSecret) {
         this.paymentRepository = paymentRepository;
-        this.callbackRepository = callbackRepository;
+        this.callbackService = callbackService;
         this.sessionRepository = sessionRepository;
         this.vehicleRepository = vehicleRepository;
         this.walletService = walletService;
@@ -207,123 +204,33 @@ public class PaymentService {
     }
 
     /**
-     * Provider callback. The shared secret is mandatory and each provider event is processed
-     * at most once. Duplicate callbacks return the original outcome without changing state.
+     * Provider callback. The shared secret is mandatory. Each provider event is reserved
+     * before any financial mutation; duplicate events return the original outcome.
      */
     @Transactional
     public CallbackResponse handleCallback(JsonNode payload, String providedSecret) {
         verifySecret(providedSecret);
         NormalizedCallback callback = normalize(payload);
+        String eventId = resolveEventId(callback);
+        String serializedPayload = serializePayload(payload);
 
-        String fallback = callback.checkoutRequestId() == null && callback.resultCode() == null
-                ? null
-                : callback.checkoutRequestId() + ":" + callback.resultCode();
-        String eventId = firstNonBlank(
-                callback.providerEventId(), callback.receiptNumber(), fallback);
-        if (eventId == null || eventId.isBlank()) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST, ErrorCode.INVALID_CALLBACK.code(), "Callback event id is required");
+        PaymentCallbackService.CallbackReservation reservation;
+        try {
+            reservation = callbackService.reserve(eventId, callback, serializedPayload);
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException duplicate) {
+            return callbackService.duplicateByEvent(eventId);
         }
 
-        var existing = callbackRepository.findByProviderNameAndProviderEventId(PROVIDER, eventId);
-        if (existing.isPresent()) {
-            PaymentCallback previous = existing.get();
-            return new CallbackResponse(
-                    true,
-                    previous.getProcessingStatus().name(),
-                    previous.getPaymentId(),
-                    "Duplicate callback ignored");
+        if (!reservation.processable()) {
+            return callbackService.duplicate(reservation.callbackId());
         }
-
-        boolean approved = "0".equals(callback.resultCode());
-        Long linkedPaymentId = null;
-        CallbackProcessingStatus processingStatus = CallbackProcessingStatus.PROCESSED;
-        String message = "Callback processed";
 
         try {
-            Payment payment = callback.checkoutRequestId() == null
-                    ? null
-                    : paymentRepository.findByProviderReference(callback.checkoutRequestId())
-                            .orElse(null);
-
-            if (payment != null) {
-                linkedPaymentId = payment.getPaymentId();
-                boolean amountMatches = callback.amount() != null
-                        && callback.amount().compareTo(payment.getAmount()) == 0;
-                ParkingSession session = sessionRepository.findById(payment.getSessionId()).orElse(null);
-                BigDecimal alreadyPaid = paymentRepository
-                        .findAmountsBySessionIdAndStatus(payment.getSessionId(), PaymentStatus.SUCCESS)
-                        .stream()
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                boolean withinFee = session != null
-                        && session.getCalculatedFee() != null
-                        && alreadyPaid.add(payment.getAmount())
-                                .compareTo(session.getCalculatedFee()) <= 0;
-                if (approved && amountMatches && withinFee) {
-                    payment.setPaymentStatus(PaymentStatus.SUCCESS);
-                    payment.setPaidAt(clock.instant());
-                } else {
-                    payment.setPaymentStatus(PaymentStatus.FAILED);
-                    if (!approved) {
-                        message = "Provider reported an unsuccessful transaction";
-                    } else if (!amountMatches) {
-                        message = "Callback amount did not match the payment attempt";
-                    } else {
-                        message = "Successful payments would exceed the amount due";
-                    }
-                }
-                save(payment);
-            } else if (isWalletDeposit(callback.accountReference())) {
-                if (approved && callback.amount() != null) {
-                    Long ownerId = ownerFromDepositReference(callback.accountReference());
-                    walletService.credit(ownerId, callback.amount(), eventId);
-                } else {
-                    message = "Deposit was not completed";
-                }
-            } else {
-                processingStatus = CallbackProcessingStatus.FAILED;
-                message = "Callback does not match a payment attempt or wallet deposit";
-            }
-        } catch (ApiException exception) {
-            processingStatus = CallbackProcessingStatus.FAILED;
-            message = exception.getMessage();
+            return callbackService.process(reservation.callbackId(), callback, eventId);
+        } catch (RuntimeException unexpected) {
+            callbackService.markFailed(reservation.callbackId());
+            throw unexpected;
         }
-
-        String serializedPayload;
-        try {
-            serializedPayload = objectMapper.writeValueAsString(payload);
-        } catch (Exception exception) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST, ErrorCode.INVALID_CALLBACK.code(), "Callback payload is not valid JSON");
-        }
-
-        PaymentCallback record = new PaymentCallback(
-                linkedPaymentId,
-                PROVIDER,
-                eventId,
-                callback.merchantRequestId(),
-                callback.checkoutRequestId(),
-                serializedPayload,
-                processingStatus,
-                clock.instant());
-        try {
-            callbackRepository.saveAndFlush(record);
-            entityRefresher.refresh(record);
-        } catch (DataIntegrityViolationException duplicate) {
-            PaymentCallback winner = callbackRepository
-                    .findByProviderNameAndProviderEventId(PROVIDER, eventId)
-                    .orElse(record);
-            return new CallbackResponse(
-                    true,
-                    winner.getProcessingStatus().name(),
-                    winner.getPaymentId(),
-                    "Duplicate callback ignored");
-        }
-
-        if (linkedPaymentId != null) {
-            audit(null, "PAYMENT_CALLBACK", linkedPaymentId, "", callback);
-        }
-        return new CallbackResponse(true, processingStatus.name(), linkedPaymentId, message);
     }
 
     private void verifySecret(String providedSecret) {
@@ -337,6 +244,28 @@ public class PaymentService {
         if (!matches) {
             throw new ApiException(
                     HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_CALLBACK.code(), "Callback secret is invalid");
+        }
+    }
+
+    private String resolveEventId(NormalizedCallback callback) {
+        String fallback = callback.checkoutRequestId() == null && callback.resultCode() == null
+                ? null
+                : callback.checkoutRequestId() + ":" + callback.resultCode();
+        String eventId = firstNonBlank(callback.providerEventId(), callback.receiptNumber(), fallback);
+        if (eventId == null || eventId.isBlank()) {
+            throw invalidCallback("Callback event id is required");
+        }
+        return eventId;
+    }
+
+    private String serializePayload(JsonNode payload) {
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception exception) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.INVALID_CALLBACK.code(),
+                    "Callback payload is not valid JSON");
         }
     }
 
@@ -388,7 +317,7 @@ public class PaymentService {
     }
 
     private ParkingSession sessionForPayment(Long sessionId, AuthenticatedUser principal) {
-        ParkingSession session = sessionRepository.findById(sessionId)
+        ParkingSession session = sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND, ErrorCode.SESSION_NOT_FOUND.code(), "Parking session not found"));
         if (session.getStatus() != ParkingSessionStatus.AWAITING_PAYMENT
@@ -492,37 +421,6 @@ public class PaymentService {
                         "method", payment.getPaymentMethod().name(),
                         "status", payment.getPaymentStatus().name()),
                 ipAddress);
-    }
-
-    private void audit(
-            Long actorId, String action, Long paymentId, String ipAddress, NormalizedCallback callback) {
-        auditService.record(
-                actorId,
-                action,
-                "PAYMENT",
-                paymentId,
-                Map.of(
-                        "provider", callback.provider(),
-                        "resultCode", callback.resultCode() == null ? "" : callback.resultCode(),
-                        "amount", callback.amount() == null ? "unknown" : callback.amount().toPlainString()),
-                ipAddress);
-    }
-
-    private static boolean isWalletDeposit(String accountReference) {
-        return accountReference != null
-                && accountReference.toUpperCase(Locale.ROOT).startsWith("WALLET");
-    }
-
-    private static Long ownerFromDepositReference(String accountReference) {
-        String[] parts = accountReference.split("-");
-        if (parts.length < 2) {
-            throw invalidCallback("Wallet deposit reference is malformed");
-        }
-        try {
-            return Long.valueOf(parts[1]);
-        } catch (NumberFormatException exception) {
-            throw invalidCallback("Wallet deposit reference is malformed");
-        }
     }
 
     private static ApiException invalidCallback(String message) {

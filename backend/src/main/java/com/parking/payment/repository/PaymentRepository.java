@@ -2,12 +2,14 @@ package com.parking.payment.repository;
 
 import com.parking.payment.entity.Payment;
 import com.parking.payment.entity.PaymentStatus;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,10 @@ public interface PaymentRepository
     Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 
     Optional<Payment> findByProviderReference(String providerReference);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Payment p where p.providerReference = :providerReference")
+    Optional<Payment> findByProviderReferenceForUpdate(@Param("providerReference") String providerReference);
 
     @Query("select p.amount from Payment p "
             + "where p.sessionId = :sessionId and p.paymentStatus = :status")

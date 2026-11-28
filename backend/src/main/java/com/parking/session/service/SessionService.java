@@ -188,7 +188,7 @@ public class SessionService {
     @Transactional
     public CheckoutQuoteResponse checkoutQuote(
             Long sessionId, Long actorId, String ipAddress) {
-        ParkingSession session = requireSession(sessionId);
+        ParkingSession session = requireSessionForUpdate(sessionId);
         if (session.getStatus() != ParkingSessionStatus.ACTIVE
                 && session.getStatus() != ParkingSessionStatus.AWAITING_PAYMENT) {
             throw invalidStatus();
@@ -240,7 +240,7 @@ public class SessionService {
     /** Completes a session only after verified successful payments cover the quoted fee. */
     @Transactional
     public ParkingSessionResponse complete(Long sessionId, Long actorId, String ipAddress) {
-        ParkingSession session = requireSession(sessionId);
+        ParkingSession session = requireSessionForUpdate(sessionId);
         if (session.getStatus() != ParkingSessionStatus.AWAITING_PAYMENT
                 || session.getCalculatedFee() == null) {
             throw invalidStatus();
@@ -275,6 +275,12 @@ public class SessionService {
 
     private ParkingSession requireSession(Long sessionId) {
         return sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, ErrorCode.SESSION_NOT_FOUND.code(), "Parking session not found"));
+    }
+
+    private ParkingSession requireSessionForUpdate(Long sessionId) {
+        return sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND, ErrorCode.SESSION_NOT_FOUND.code(), "Parking session not found"));
     }

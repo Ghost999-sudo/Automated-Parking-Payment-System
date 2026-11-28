@@ -26,6 +26,13 @@ import com.parking.vehicle.repository.VehicleRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,6 +85,7 @@ class ParkingSessionAndTicketFlowTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("delete from payment_callbacks");
+        jdbcTemplate.update("delete from wallet_deposit_requests");
         jdbcTemplate.update("delete from wallet_transactions");
         jdbcTemplate.update("delete from payments");
         jdbcTemplate.update("delete from ticket_events");
@@ -229,6 +237,57 @@ class ParkingSessionAndTicketFlowTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_SESSION_STATUS"));
+    }
+
+    @Test
+    void concurrentCompletionCannotCompleteSessionTwice() throws Exception {
+        String token = login("phase5-attendant@test.local");
+        long lotId = createLot(token, "Concurrent Lot", 10, ParkingLotStatus.ACTIVE);
+        createRule(token, lotId, VehicleType.SEDAN, BigDecimal.valueOf(100), 10, 60);
+        long vehicleId = registerVehicle(token, "KDA911M", owner.getUserId());
+        JsonNode checkIn = checkIn(token, vehicleId, lotId);
+        long sessionId = checkIn.path("session").path("sessionId").asLong();
+
+        jdbcTemplate.update(
+                "update parking_sessions set entry_time = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 71 MINUTE) "
+                        + "where session_id = ?",
+                sessionId);
+        mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/checkout-quote")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new com.parking.payment.dto.RecordCashPaymentRequest(
+                                        sessionId, BigDecimal.valueOf(200)))))
+                .andExpect(status().isCreated());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Callable<Integer> complete = () -> {
+                start.await();
+                return mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/complete")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .andReturn().getResponse().getStatus();
+            };
+            Future<Integer> first = pool.submit(complete);
+            Future<Integer> second = pool.submit(complete);
+            start.countDown();
+
+            assertThat(List.of(
+                            first.get(30, TimeUnit.SECONDS),
+                            second.get(30, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/" + sessionId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
     }
 
     @Test

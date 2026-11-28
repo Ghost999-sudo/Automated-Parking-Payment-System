@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-The existing MariaDB schema `automated_parking_db` is the source of truth. It contains twelve InnoDB tables and must not be recreated.
+The existing MariaDB schema `automated_parking_db` is the source of truth. It contains twelve original InnoDB tables, which must not be recreated, plus the reviewed `V2__wallet_deposit_requests.sql` addition used to verify wallet deposits before crediting.
 
 Hibernate uses `spring.jpa.hibernate.ddl-auto=validate`. It never creates or updates tables in this database.
 
@@ -13,6 +13,7 @@ Hibernate uses `spring.jpa.hibernate.ddl-auto=validate`. It never creates or upd
 - Migration scripts live in `src/main/resources/db/migration`.
 - Future reviewed, non-destructive changes must start at `V2__`.
 - No migration recreates the twelve existing tables.
+- `V2__wallet_deposit_requests.sql` adds a deposit-attempt table only; it does not alter or delete existing data.
 
 ## Important schema details for entity mapping
 
@@ -34,6 +35,7 @@ Hibernate uses `spring.jpa.hibernate.ddl-auto=validate`. It never creates or upd
 | `payments` | `idempotency_key` and `provider_reference` are unique. Failed and reversed attempts are preserved; the successful total per session must never exceed `calculated_fee`. |
 | `wallets.owner_id` | Unique FK; one wallet per owner. The wallet row is locked with `PESSIMISTIC_WRITE` for every balance change. |
 | `wallet_transactions.reference_code` | Unique ledger key. Deposits use the provider event ID, so a duplicate callback cannot credit the wallet twice. Balance and ledger writes share one transaction. |
+| `wallet_deposit_requests` | Review-deposit attempts are persisted before STK push. A callback is applied only when its checkout reference, account reference and amount match the pending request; the request row is locked while processing. |
 | `payment_callbacks` | Unique `(provider_name, provider_event_id)` makes provider callbacks idempotent. Raw JSON is stored in a `LONGTEXT` column with `json_valid`. |
 | `audit_logs.details`, `payment_callbacks.payload` | `LONGTEXT` with `CHECK (json_valid(...))`. `AuditService` serializes a map to valid JSON before writing. |
 | `TIMESTAMP` vs `DATETIME` | JDBC session is UTC; `Clock` is UTC; display in Africa/Nairobi at the API boundary. |
