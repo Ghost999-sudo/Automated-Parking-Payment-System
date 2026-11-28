@@ -156,6 +156,22 @@ No frontend may declare an M-Pesa payment successful. A payment stays `PENDING` 
 
 `GET /payments` supports optional `sessionId` and `status` filters. Receipt numbers are returned as `RCP-<paymentId>`.
 
+## Phase 7 availability
+
+| Method | Endpoint | Access |
+|---|---|---|
+| `GET` | `/api/v1/dashboard/summary` | `ADMIN`, `ATTENDANT` |
+| `GET` | `/api/v1/reports/revenue` | `ADMIN`, `ATTENDANT` |
+| `GET` | `/api/v1/reports/sessions` | `ADMIN`, `ATTENDANT` |
+| `GET` | `/api/v1/reports/payments` | `ADMIN`, `ATTENDANT` |
+| `GET` | `/api/v1/reports/occupancy` | `ADMIN`, `ATTENDANT` |
+
+`GET /dashboard/summary` returns registered vehicle count, total capacity and occupancy of active facilities, active and completed session counts, daily/weekly/monthly revenue, revenue by payment method, the ten most recent payments and the ten most recent parking sessions.
+
+`GET /reports/revenue` accepts `from`, `to` (ISO-8601 instants), `groupBy` (`DAY`, `WEEK` or `MONTH`, default `DAY`), `lotId` and `paymentMethod`. Buckets are keyed in the display time zone (`Africa/Nairobi`) using local dates, ISO weeks (`YYYY-Www`) or months (`YYYY-MM`). Revenue always comes from `SUCCESS` payments only.
+
+`GET /reports/sessions` accepts `from`, `to`, `lotId`, `status`, `vehicleId` and `vehicleType`. `GET /reports/payments` accepts `from`, `to`, `lotId`, `method` and `status`, and also returns sessions in `AWAITING_PAYMENT` with a positive remaining balance. `GET /reports/occupancy` accepts `from`, `to` and `lotId` and returns current occupancy plus session counts per facility.
+
 `/v3/api-docs` and Swagger UI are public. CORS preflight from `http://localhost:5173` is allowed.
 
 ## Response format

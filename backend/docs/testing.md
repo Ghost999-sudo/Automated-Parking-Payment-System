@@ -106,6 +106,16 @@ Phase 6 coverage:
 - Callbacks without the shared secret are rejected
 - Owners cannot see other owners' payments, record cash or pay from staff wallets
 
+Phase 7 coverage:
+
+- Dashboard totals match seeded vehicles, capacity, occupancy, active/completed sessions and successful payments
+- Daily, weekly and monthly revenue agree with the underlying cash payment
+- Revenue buckets group by day, ISO week and month and honor facility/payment-method filters
+- Session reports filter by status, facility and vehicle type
+- Payment reports include failed attempts and list sessions with outstanding balances
+- Occupancy reports show per-facility capacity and current usage
+- Owners are forbidden from dashboard and report endpoints
+
 Tests seed temporary users, vehicles, facilities, pricing rules, sessions, tickets, payments and wallets in the isolated schema and clean every dependent table in FK-safe order before each test. M-Pesa runs in deterministic simulated mode during tests; no external network calls are made.
 
-Future phases will add dashboard, reporting and transaction-rollback tests.
+Future phases will add transaction-rollback and concurrency tests.

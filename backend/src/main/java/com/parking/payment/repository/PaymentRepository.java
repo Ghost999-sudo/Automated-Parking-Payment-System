@@ -7,10 +7,12 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface PaymentRepository extends JpaRepository<Payment, Long> {
+public interface PaymentRepository
+        extends JpaRepository<Payment, Long>, JpaSpecificationExecutor<Payment> {
 
     List<Payment> findBySessionId(Long sessionId, Sort sort);
 
@@ -29,4 +31,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             + "where v.owner_id = :ownerId order by p.created_at desc",
             nativeQuery = true)
     List<Payment> findByOwnerId(@Param("ownerId") Long ownerId);
+
+    List<Payment> findTop10ByOrderByCreatedAtDesc();
 }

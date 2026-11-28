@@ -73,6 +73,10 @@ public class SecurityConfig {
                         .requestMatchers(ApiPaths.BASE + "/payments/**")
                         .hasAnyRole("ADMIN", "ATTENDANT")
                         .requestMatchers(ApiPaths.BASE + "/wallet/**").hasRole("OWNER")
+                        .requestMatchers(ApiPaths.BASE + "/dashboard/**")
+                        .hasAnyRole("ADMIN", "ATTENDANT")
+                        .requestMatchers(ApiPaths.BASE + "/reports/**")
+                        .hasAnyRole("ADMIN", "ATTENDANT")
                         .requestMatchers(ApiPaths.BASE + "/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

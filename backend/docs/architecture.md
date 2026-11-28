@@ -101,6 +101,17 @@ Each module may contain controllers, services, repositories, entities, DTOs, map
 
 Session completion is gated on the sum of `SUCCESS` payments covering `calculated_fee`. Wallet balance changes and their ledger entry share one database transaction, and a locked wallet row prevents concurrent overdrafts.
 
+## Phase 7 components
+
+| Component | Responsibility |
+|---|---|
+| `ReportService` | Read-only dashboard and report queries over existing entities, using JPA Specifications for filters |
+| `ReportController` | Dashboard and report endpoints |
+| `DashboardSummaryResponse`, `RevenueReportResponse`, `SessionReportResponse`, `PaymentReportResponse`, `OccupancyReportResponse` | Typed report payloads |
+| `RevenueBucket`, `OutstandingPaymentResponse`, `OccupancyLotResponse` | Grouped and per-facility report rows |
+
+All reports derive revenue from `SUCCESS` payments only, never from quotes or client-declared status. Buckets are grouped in the display time zone while instants remain UTC at the storage layer.
+
 ## Time policy
 
 - Backend-generated timestamps use a UTC `Clock`.
@@ -131,5 +142,7 @@ All `/api/v1/**` endpoints require authentication by default. Only login, Swagge
 | `/api/v1/payments/wallet` | owning `OWNER` |
 | `/api/v1/payments/cash` | `ADMIN`, `ATTENDANT` |
 | `/api/v1/wallet/**` | `OWNER` (own wallet only) |
+| `/api/v1/dashboard/**` | `ADMIN`, `ATTENDANT` |
+| `/api/v1/reports/**` | `ADMIN`, `ATTENDANT` |
 
 Every JWT request resolves the current user from the database, so deactivation or role changes take effect immediately. Passwords are hashed with BCrypt. JWT secret and all database credentials are supplied through environment variables and are never committed.

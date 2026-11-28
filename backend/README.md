@@ -14,7 +14,7 @@ The authoritative functional reference is [`../backend.md`](../backend.md). The 
 
 ## Current status
 
-Phases 1 through 6 are implemented.
+Phases 1 through 7 are implemented.
 
 Phase 1 (backend foundation):
 
@@ -85,7 +85,15 @@ Phase 6 (payments and wallet):
 - Session completion gated on verified successful payments covering the quoted fee
 - Owner-scoped payment visibility; financial records are never deleted
 
-Dashboard and reporting endpoints remain for later phases.
+Phase 7 (dashboard and reports):
+
+- Administrator/attendant dashboard with live vehicle, capacity, occupancy and session counts
+- Daily, weekly and monthly revenue derived strictly from successful payment records
+- Revenue grouping by day, ISO week or month with facility and payment-method filters
+- Parking session reports with date range, facility, status, vehicle and vehicle-type filters
+- Payment reports that include failed attempts and outstanding balances
+- Occupancy reports per facility with current and period figures
+- All reporting is read-only and uses the isolated test schema in tests
 
 ## Documentation
 

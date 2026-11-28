@@ -41,6 +41,7 @@ Hibernate uses `spring.jpa.hibernate.ddl-auto=validate`. It never creates or upd
 | Nullable unique columns | Multiple `NULL` values are allowed by MariaDB; services must generate keys explicitly. |
 | Foreign keys | `ON UPDATE CASCADE`, no `ON DELETE CASCADE`. Never delete historical or financial records. |
 | Capacity | `total_capacity > 0` is checked by the database. Occupancy counts sessions with status `ACTIVE` or `AWAITING_PAYMENT`. Check-in takes a pessimistic write lock on the facility row so concurrent entries cannot exceed capacity. |
+| Dashboard and reports | Computed read-only from the existing tables; no reporting tables were added. Revenue uses `payments` rows with status `SUCCESS`, occupancy uses active `parking_lots` plus open `parking_sessions`, and outstanding balances subtract successful payment amounts from `calculated_fee`. |
 
 ## Test schema
 
