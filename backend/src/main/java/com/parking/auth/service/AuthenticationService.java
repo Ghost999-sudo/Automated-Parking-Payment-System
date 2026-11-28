@@ -24,6 +24,7 @@ public class AuthenticationService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final AuditService auditService;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     private final java.time.ZoneId displayTimeZone;
 
@@ -32,16 +33,19 @@ public class AuthenticationService {
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
             AuditService auditService,
+            LoginAttemptLimiter loginAttemptLimiter,
             @Qualifier("displayTimeZone") java.time.ZoneId displayTimeZone) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.auditService = auditService;
+        this.loginAttemptLimiter = loginAttemptLimiter;
         this.displayTimeZone = displayTimeZone;
     }
 
     public LoginResponse login(LoginRequest request, String ipAddress) {
         String email = normalizeEmail(request.email());
+        loginAttemptLimiter.ensureAllowed(email, ipAddress);
         User user = userRepository.findByEmail(email).orElseThrow(() -> {
             recordLoginFailure(email, null, "INVALID_CREDENTIALS", ipAddress);
             return invalidCredentials();
@@ -60,6 +64,7 @@ public class AuthenticationService {
             throw invalidCredentials();
         }
 
+        loginAttemptLimiter.clear(email, ipAddress);
         String token = jwtTokenService.generateToken(user);
         auditService.record(
                 user.getUserId(),
@@ -95,6 +100,7 @@ public class AuthenticationService {
     }
 
     private void recordLoginFailure(String email, Long userId, String reason, String ipAddress) {
+        loginAttemptLimiter.recordFailure(email, ipAddress);
         auditService.record(
                 userId,
                 "LOGIN_FAILED",

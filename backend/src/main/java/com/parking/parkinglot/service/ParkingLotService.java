@@ -11,11 +11,11 @@ import com.parking.parkinglot.dto.UpdateParkingLotRequest;
 import com.parking.parkinglot.entity.ParkingLot;
 import com.parking.parkinglot.repository.ParkingLotRepository;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,10 +40,8 @@ public class ParkingLotService {
         this.displayTimeZone = displayTimeZone;
     }
 
-    public List<ParkingLotResponse> findAll() {
-        return parkingLotRepository.findAll(Sort.by("lotId")).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<ParkingLotResponse> findAll(Pageable pageable) {
+        return parkingLotRepository.findAll(pageable).map(this::toResponse);
     }
 
     public ParkingLotResponse findById(Long lotId) {

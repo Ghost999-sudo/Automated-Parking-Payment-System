@@ -11,6 +11,8 @@ import com.parking.common.exception.ErrorCode;
 import com.parking.user.dto.UserResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.time.Clock;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +36,9 @@ public class AuthController {
         this.clock = clock;
     }
 
+    @Operation(
+            summary = "Authenticate",
+            description = "Public endpoint. Any active user may log in and receives a JWT plus user profile.")
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(
             @Valid @RequestBody LoginRequest request,
@@ -43,12 +48,20 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Login successful", response, clock));
     }
 
+    @Operation(
+            summary = "Log out",
+            description = "Authenticated user, any role. Discards the token client-side; no server-side revocation.")
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout() {
         SecurityContextHolder.clearContext();
         return ResponseEntity.ok(ApiResponse.success("Logged out successfully", clock));
     }
 
+    @Operation(
+            summary = "Current user",
+            description = "Authenticated user, any role. Returns the current database-backed user profile.")
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserResponse>> me() {
         return ResponseEntity.ok(ApiResponse.success(

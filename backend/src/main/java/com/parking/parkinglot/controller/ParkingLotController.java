@@ -1,5 +1,7 @@
 package com.parking.parkinglot.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.auth.security.CurrentUserProvider;
 import com.parking.common.constants.ApiPaths;
 import com.parking.common.response.ApiResponse;
@@ -20,9 +22,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Parking facilities", description = "Read: ADMIN, ATTENDANT. Write: ADMIN")
+@SecurityRequirement(name = "bearerAuth")
 @RequestMapping(ApiPaths.BASE + "/parking-lots")
 public class ParkingLotController {
 
@@ -38,9 +43,15 @@ public class ParkingLotController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<ParkingLotResponse>>> list() {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Parking facilities retrieved", parkingLotService.findAll(), clock));
+    public ResponseEntity<ApiResponse<List<ParkingLotResponse>>> list(
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(page, size, sort, "lotId");
+        var result = parkingLotService.findAll(pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success("Parking facilities retrieved", result.getContent(), clock));
     }
 
     @PostMapping

@@ -1,5 +1,7 @@
 package com.parking.session.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.auth.security.CurrentUserProvider;
 import com.parking.common.constants.ApiPaths;
 import com.parking.common.response.ApiResponse;
@@ -18,9 +20,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Parking sessions", description = "Staff: all sessions. OWNER: own sessions and read-only estimates")
+@SecurityRequirement(name = "bearerAuth")
 public class SessionController {
 
     private final SessionService sessionService;
@@ -45,9 +50,16 @@ public class SessionController {
     }
 
     @GetMapping(ApiPaths.BASE + "/sessions/active")
-    public ResponseEntity<ApiResponse<List<ParkingSessionResponse>>> active() {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Active sessions retrieved", sessionService.findActive(), clock));
+    public ResponseEntity<ApiResponse<List<ParkingSessionResponse>>> active(
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(
+                page, size, sort, "entryTime", org.springframework.data.domain.Sort.Direction.DESC);
+        var result = sessionService.findActive(currentUserProvider.require(), pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success("Active sessions retrieved", result.getContent(), clock));
     }
 
     @GetMapping(ApiPaths.BASE + "/sessions/{id}")
@@ -58,13 +70,27 @@ public class SessionController {
                 clock));
     }
 
+    @GetMapping(ApiPaths.BASE + "/sessions/{id}/estimate")
+    public ResponseEntity<ApiResponse<CheckoutQuoteResponse>> estimate(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Parking charge estimate retrieved",
+                sessionService.estimate(id, currentUserProvider.require()),
+                clock));
+    }
+
     @GetMapping(ApiPaths.BASE + "/vehicles/{vehicleId}/sessions")
     public ResponseEntity<ApiResponse<List<ParkingSessionResponse>>> vehicleHistory(
-            @PathVariable Long vehicleId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Vehicle parking history retrieved",
-                sessionService.findByVehicleId(vehicleId, currentUserProvider.require()),
-                clock));
+            @PathVariable Long vehicleId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(
+                page, size, sort, "entryTime", org.springframework.data.domain.Sort.Direction.DESC);
+        var result = sessionService.findByVehicleId(vehicleId, currentUserProvider.require(), pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success(
+                        "Vehicle parking history retrieved", result.getContent(), clock));
     }
 
     @PostMapping(ApiPaths.BASE + "/sessions/{id}/checkout-quote")

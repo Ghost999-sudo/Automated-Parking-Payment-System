@@ -3,6 +3,7 @@ package com.parking.payment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -146,6 +147,60 @@ class PaymentAndWalletFlowTest {
     }
 
     @Test
+    void cashPaymentAmountContractHandlesOmittedAndInvalidValues() throws Exception {
+        String staffToken = login("phase6-attendant@test.local");
+        long omittedSession = quotedSession(staffToken, owner.getUserId(), "KDC910Q");
+        long validationSession = quotedSession(staffToken, owner.getUserId(), "KDC911R");
+
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("sessionId", omittedSession))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.amount").value(200))
+                .andExpect(jsonPath("$.data.paymentStatus").value("SUCCESS"));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "sessionId", validationSession, "amount", 0))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "sessionId", validationSession, "amount", -50))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "sessionId", validationSession, "amount", 201))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PAYMENT_AMOUNT_EXCEEDS_DUE"));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "sessionId", validationSession, "amount", 50))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.amount").value(50));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/cash")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("sessionId", validationSession))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.amount").value(150));
+    }
+
+    @Test
     void walletDepositAndParkingDeductionKeepLedgerConsistent() throws Exception {
         String ownerToken = login("phase6-owner@test.local");
         String staffToken = login("phase6-attendant@test.local");
@@ -183,6 +238,7 @@ class PaymentAndWalletFlowTest {
         MvcResult transactions = mockMvc.perform(get(ApiPaths.BASE + "/wallet/transactions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
                 .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "2"))
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andReturn();
         JsonNode entries = objectMapper.readTree(transactions.getResponse().getContentAsString())
@@ -253,7 +309,9 @@ class PaymentAndWalletFlowTest {
                         .param("status", "SUCCESS")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(1));
+                .andExpect(header().string("X-Total-Count", "1"))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].receiptNumber").value("MPESA-RECEIPT-1"));
 
         mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/complete")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
@@ -307,6 +365,18 @@ class PaymentAndWalletFlowTest {
         mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/complete")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void callbacksRejectQueryStringSecret() throws Exception {
+        mockMvc.perform(post(ApiPaths.BASE + "/payments/callback")
+                        .param("secret", CALLBACK_SECRET)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "providerEventId", "evt-query-secret", "checkoutRequestId", "SIM-x",
+                                "resultCode", "0", "amount", 100))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_CALLBACK"));
     }
 
     @Test

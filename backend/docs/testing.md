@@ -43,7 +43,7 @@ If MariaDB reports that its `mysql.db` grant table is corrupt, repair it with `R
 - JDBC session time zone is UTC
 - Unauthenticated protected requests return JSON `401`
 - Authenticated requests are not rejected by the security filter chain
-- Swagger/OpenAPI documentation is public
+- Swagger/OpenAPI documentation is public when `SPRINGDOC_ENABLED=true`; disabled by default
 - React-origin CORS preflight succeeds
 - BCrypt password encoding works
 - Common success/error response contracts behave correctly
@@ -118,4 +118,29 @@ Phase 7 coverage:
 
 Tests seed temporary users, vehicles, facilities, pricing rules, sessions, tickets, payments and wallets in the isolated schema and clean every dependent table in FK-safe order before each test. M-Pesa runs in deterministic simulated mode during tests; no external network calls are made.
 
-Future phases will add transaction-rollback and concurrency tests.
+Audit-remediation coverage:
+
+- Test startup refuses any URL other than `automated_parking_db_test` and shared production credentials
+- Flyway history starts at baseline `1` with no gaps
+- Pricing-rule overlap checks serialize on the facility row
+- Wallet amounts are positive, two-decimal and cannot overdraw the wallet
+- Failed logins are limited per email and IP; a successful login clears the bucket
+- Revenue grouping rejects unsupported values and buckets by Africa/Nairobi local boundaries
+- M-Pesa initiation persists failed attempts, isolates the provider call from database transactions, and honors `Idempotency-Key`
+- Owner-scoped active sessions and read-only owner estimates are enforced
+- No individually numbered slot tables/columns exist; the generated occupancy column and critical unique keys are asserted
+- Verified provider receipts are persisted and returned instead of a synthetic receipt number
+- QR tokens can be validated from a header or POST body while the path-token GET remains deprecated
+
+## Software composition analysis
+
+The OWASP Dependency-Check plugin is configured in the opt-in `security-scan` Maven profile. Version `12.2.2` is used deliberately: `13.0.0` has a known no-key NVD update regression and failed before analysis in this environment.
+
+A valid NVD API key is strongly recommended. The plugin reads it from `NVD_API_KEY` through `nvdApiKeyEnvironmentVariable`, so the secret is neither committed in `pom.xml` nor passed on the command line:
+
+```powershell
+$env:NVD_API_KEY = 'your-nvd-api-key'
+mvn -B -Psecurity-scan verify
+```
+
+The first run downloads the NVD vulnerability database and can take a long time. An attempted no-key run in this environment timed out during NVD updates after repeated API failures, so **no CVE result is claimed**. Reports are written under `target/`; the build fails on known vulnerabilities with CVSS 7.0 or higher.

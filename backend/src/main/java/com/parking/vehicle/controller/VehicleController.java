@@ -1,5 +1,7 @@
 package com.parking.vehicle.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.auth.security.CurrentUserProvider;
 import com.parking.auth.service.AuthenticatedUser;
 import com.parking.common.constants.ApiPaths;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Vehicles", description = "Read: ADMIN, ATTENDANT, owning OWNER. Write: ADMIN, ATTENDANT")
+@SecurityRequirement(name = "bearerAuth")
 @RequestMapping(ApiPaths.BASE + "/vehicles")
 public class VehicleController {
 
@@ -41,12 +45,16 @@ public class VehicleController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<VehicleResponse>>> list(
             @RequestParam(required = false) String plateNumber,
-            @RequestParam(required = false) Long ownerId) {
+            @RequestParam(required = false) Long ownerId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
         AuthenticatedUser principal = currentUserProvider.require();
-        return ResponseEntity.ok(ApiResponse.success(
-                "Vehicles retrieved",
-                vehicleService.findAll(plateNumber, ownerId, principal),
-                clock));
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(page, size, sort, "vehicleId");
+        var result = vehicleService.findAll(plateNumber, ownerId, principal, pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success("Vehicles retrieved", result.getContent(), clock));
     }
 
     @PostMapping

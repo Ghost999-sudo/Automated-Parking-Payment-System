@@ -13,10 +13,11 @@ import com.parking.pricing.entity.PricingRule;
 import com.parking.pricing.repository.PricingRuleRepository;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,10 +45,8 @@ public class PricingRuleService {
         this.displayTimeZone = displayTimeZone;
     }
 
-    public List<PricingRuleResponse> findAll() {
-        return pricingRuleRepository.findAll(Sort.by("pricingRuleId")).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<PricingRuleResponse> findAll(Pageable pageable) {
+        return pricingRuleRepository.findAll(pageable).map(this::toResponse);
     }
 
     public PricingRuleResponse findById(Long ruleId) {
@@ -58,6 +57,7 @@ public class PricingRuleService {
     public PricingRuleResponse create(
             CreatePricingRuleRequest request, Long actorId, String ipAddress) {
         validateLot(request.lotId());
+        lockLots(request.lotId());
         validatePeriod(request.effectiveFrom(), request.effectiveUntil());
         ensureNoOverlap(
                 0L,
@@ -94,6 +94,7 @@ public class PricingRuleService {
             Long ruleId, UpdatePricingRuleRequest request, Long actorId, String ipAddress) {
         PricingRule rule = requireRule(ruleId);
         validateLot(request.lotId());
+        lockLots(rule.getLotId(), request.lotId());
         validatePeriod(request.effectiveFrom(), request.effectiveUntil());
         ensureNoOverlap(
                 ruleId,
@@ -159,6 +160,15 @@ public class PricingRuleService {
                     ErrorCode.PARKING_LOT_NOT_FOUND.code(),
                     "Parking facility not found");
         }
+    }
+
+    /** Serializes overlap checks per facility row without changing the existing schema. */
+    private void lockLots(Long... lotIds) {
+        new TreeSet<>(java.util.Arrays.asList(lotIds)).forEach(lotId ->
+                parkingLotRepository.findByIdForUpdate(lotId).orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        ErrorCode.PARKING_LOT_NOT_FOUND.code(),
+                        "Parking facility not found")));
     }
 
     private static void validatePeriod(Instant effectiveFrom, Instant effectiveUntil) {

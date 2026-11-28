@@ -12,12 +12,12 @@ import com.parking.user.entity.User;
 import com.parking.user.entity.UserStatus;
 import com.parking.user.repository.UserRepository;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -46,10 +46,8 @@ public class UserService {
         this.entityRefresher = entityRefresher;
     }
 
-    public List<UserResponse> findAll() {
-        return userRepository.findAll(Sort.by("userId")).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<UserResponse> findAll(Pageable pageable) {
+        return userRepository.findAll(pageable).map(this::toResponse);
     }
 
     public UserResponse findById(Long userId) {

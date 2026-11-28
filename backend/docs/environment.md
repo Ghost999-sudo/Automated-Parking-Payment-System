@@ -12,6 +12,8 @@ Copy `.env.example` to `.env` and fill in the values. The filled `.env` file is 
 | `DB_URL` | No | JDBC URL; defaults to the local `automated_parking_db` with UTC session |
 | `DB_USERNAME` | Yes | MariaDB username for the application |
 | `DB_PASSWORD` | Yes | MariaDB password for the application |
+| `LOGIN_FAILURE_LIMIT` | No | Failed logins allowed per email and IP before 429; defaults to `5` |
+| `LOGIN_WINDOW` | No | Throttling window; defaults to `15m` |
 | `JWT_SECRET` | Yes | HMAC secret for JWT signing |
 | `JWT_ISSUER` | No | JWT issuer claim |
 | `JWT_ACCESS_TOKEN_EXPIRY` | No | Access token lifetime; defaults to `15m` |
@@ -30,7 +32,8 @@ Copy `.env.example` to `.env` and fill in the values. The filled `.env` file is 
 | `MPESA_SHORTCODE` | Real mode | Daraja shortcode |
 | `MPESA_PASSKEY` | Real mode | Daraja passkey |
 | `MPESA_CALLBACK_URL` | Real mode | Public callback URL registered with Daraja |
-| `MPESA_CALLBACK_SECRET` | Yes | Shared secret checked on every callback (`X-Callback-Secret` header or `secret` query parameter) |
+| `MPESA_CALLBACK_SECRET` | Yes | Shared secret checked in the `X-Callback-Secret` header on every callback |
+| `SPRINGDOC_ENABLED` | No | Set `true` to expose Swagger UI and `/v3/api-docs`; defaults to `false` |
 
 Generate `JWT_SECRET` with a secure random source and keep it at least 32 characters long.
 

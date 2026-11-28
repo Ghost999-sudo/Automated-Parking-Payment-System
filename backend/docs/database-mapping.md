@@ -14,6 +14,7 @@ Hibernate uses `spring.jpa.hibernate.ddl-auto=validate`. It never creates or upd
 - Future reviewed, non-destructive changes must start at `V2__`.
 - No migration recreates the twelve existing tables.
 - `V2__wallet_deposit_requests.sql` adds a deposit-attempt table only; it does not alter or delete existing data.
+- `V3__payment_provider_receipt.sql` adds nullable `payments.provider_receipt`; it does not alter or delete existing payment rows. Flyway applies it before Hibernate validation, so production startup requires the migration to run under the configured Flyway account.
 
 ## Important schema details for entity mapping
 

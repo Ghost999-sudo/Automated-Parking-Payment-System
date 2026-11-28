@@ -46,6 +46,9 @@ public class Payment {
     @Column(name = "provider_reference", length = 150, unique = true)
     private String providerReference;
 
+    @Column(name = "provider_receipt", length = 100)
+    private String providerReceipt;
+
     @Column(name = "paid_at")
     private Instant paidAt;
 
@@ -113,6 +116,14 @@ public class Payment {
 
     public String getProviderReference() {
         return providerReference;
+    }
+
+    public String getProviderReceipt() {
+        return providerReceipt;
+    }
+
+    public void setProviderReceipt(String providerReceipt) {
+        this.providerReceipt = providerReceipt;
     }
 
     public Instant getPaidAt() {

@@ -1,5 +1,8 @@
 package com.parking.payment.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.auth.security.CurrentUserProvider;
 import com.parking.common.constants.ApiPaths;
 import com.parking.common.response.ApiResponse;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 @RestController
+@Tag(name = "Payments", description = "Staff and owning owners; callback endpoint is public with shared-secret authentication")
 public class PaymentController {
 
     private static final String SECRET_HEADER = "X-Callback-Secret";
@@ -39,16 +43,23 @@ public class PaymentController {
         this.clock = clock;
     }
 
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping(ApiPaths.BASE + "/payments/mpesa")
     public ResponseEntity<ApiResponse<PaymentResponse>> initiateMpesa(
-            @Valid @RequestBody InitiatePaymentRequest request, HttpServletRequest httpRequest) {
+            @Valid @RequestBody InitiatePaymentRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            HttpServletRequest httpRequest) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 "M-Pesa payment request submitted",
                 paymentService.initiateMpesa(
-                        request, currentUserProvider.require(), httpRequest.getRemoteAddr()),
+                        request,
+                        currentUserProvider.require(),
+                        httpRequest.getRemoteAddr(),
+                        idempotencyKey),
                 clock));
     }
 
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping(ApiPaths.BASE + "/payments/wallet")
     public ResponseEntity<ApiResponse<PaymentResponse>> payByWallet(
             @Valid @RequestBody InitiatePaymentRequest request, HttpServletRequest httpRequest) {
@@ -59,6 +70,7 @@ public class PaymentController {
                 clock));
     }
 
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping(ApiPaths.BASE + "/payments/cash")
     public ResponseEntity<ApiResponse<PaymentResponse>> recordCash(
             @Valid @RequestBody RecordCashPaymentRequest request, HttpServletRequest httpRequest) {
@@ -69,27 +81,36 @@ public class PaymentController {
                 clock));
     }
 
+    @Operation(
+            summary = "M-Pesa callback",
+            description = "Public Daraja callback; authenticated by the X-Callback-Secret header, not by JWT.")
     @PostMapping(ApiPaths.BASE + "/payments/callback")
     public ResponseEntity<ApiResponse<?>> callback(
             @RequestBody JsonNode payload,
-            @RequestHeader(value = SECRET_HEADER, required = false) String headerSecret,
-            @RequestParam(value = "secret", required = false) String querySecret) {
+            @RequestHeader(value = SECRET_HEADER, required = false) String headerSecret) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Callback accepted",
-                paymentService.handleCallback(payload, headerSecret != null ? headerSecret : querySecret),
+                paymentService.handleCallback(payload, headerSecret),
                 clock));
     }
 
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping(ApiPaths.BASE + "/payments")
     public ResponseEntity<ApiResponse<List<PaymentResponse>>> list(
             @RequestParam(value = "sessionId", required = false) Long sessionId,
-            @RequestParam(value = "status", required = false) PaymentStatus status) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Payments retrieved",
-                paymentService.findAll(currentUserProvider.require(), sessionId, status),
-                clock));
+            @RequestParam(value = "status", required = false) PaymentStatus status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(
+                page, size, sort, "createdAt", org.springframework.data.domain.Sort.Direction.DESC);
+        var result = paymentService.findAll(currentUserProvider.require(), sessionId, status, pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success("Payments retrieved", result.getContent(), clock));
     }
 
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping(ApiPaths.BASE + "/payments/{id}")
     public ResponseEntity<ApiResponse<PaymentResponse>> get(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(

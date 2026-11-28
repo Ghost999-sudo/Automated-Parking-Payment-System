@@ -105,6 +105,7 @@ public class PaymentCallbackService {
         Long linkedPaymentId = null;
         CallbackProcessingStatus processingStatus = CallbackProcessingStatus.PROCESSED;
         String message = "Callback processed";
+        boolean overpaymentReconciled = false;
 
         try {
             if (callback.checkoutRequestId() != null) {
@@ -113,6 +114,14 @@ public class PaymentCallbackService {
                         .orElse(null);
                 if (payment != null) {
                     linkedPaymentId = payment.getPaymentId();
+                    String providerReceipt = callback.receiptNumber();
+                    if (providerReceipt != null && !providerReceipt.isBlank()
+                            && (payment.getProviderReceipt() == null
+                                    || payment.getProviderReceipt().isBlank())) {
+                        String receipt = providerReceipt.trim();
+                        payment.setProviderReceipt(
+                                receipt.length() > 100 ? receipt.substring(0, 100) : receipt);
+                    }
                     if (isTerminal(payment.getPaymentStatus())) {
                         message = "Payment is already in a final state";
                     } else {
@@ -141,7 +150,8 @@ public class PaymentCallbackService {
                             } else if (!amountMatches) {
                                 message = "Callback amount did not match the payment attempt";
                             } else {
-                                message = "Successful payments would exceed the amount due";
+                                message = "Overpayment reconciled; no credit applied";
+                                overpaymentReconciled = true;
                             }
                         }
                         save(payment);
@@ -173,7 +183,20 @@ public class PaymentCallbackService {
         entityRefresher.refresh(callbackRow);
 
         if (linkedPaymentId != null && processingStatus == CallbackProcessingStatus.PROCESSED) {
-            audit(linkedPaymentId, callback);
+            audit(linkedPaymentId, callback, eventId);
+            if (overpaymentReconciled) {
+                auditService.recordSystem(
+                        "PAYMENT_OVERPAYMENT_RECONCILED",
+                        "PAYMENT",
+                        linkedPaymentId,
+                        Map.of(
+                                "provider", callback.provider(),
+                                "providerEventId", eventId,
+                                "amount", callback.amount() == null
+                                        ? "unknown" : callback.amount().toPlainString(),
+                                "result", "FAILED_NO_CREDIT"),
+                        "MPESA_CALLBACK");
+            }
         }
         return new CallbackResponse(true, processingStatus.name(), linkedPaymentId, message);
     }
@@ -196,17 +219,17 @@ public class PaymentCallbackService {
         entityRefresher.refresh(payment);
     }
 
-    private void audit(Long paymentId, NormalizedCallback callback) {
-        auditService.record(
-                null,
+    private void audit(Long paymentId, NormalizedCallback callback, String eventId) {
+        auditService.recordSystem(
                 "PAYMENT_CALLBACK",
                 "PAYMENT",
                 paymentId,
                 Map.of(
                         "provider", callback.provider(),
+                        "providerEventId", eventId,
                         "resultCode", callback.resultCode() == null ? "" : callback.resultCode(),
                         "amount", callback.amount() == null ? "unknown" : callback.amount().toPlainString()),
-                "");
+                "MPESA_CALLBACK");
     }
 
     private static boolean isTerminal(PaymentStatus status) {

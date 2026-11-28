@@ -24,7 +24,10 @@ public record PaymentResponse(
         ZonedDateTime updatedAt) {
 
     public static PaymentResponse from(Payment payment, Clock clock, ZoneId displayTimeZone) {
-        String receipt = "RCP-" + payment.getPaymentId();
+        String providerReceipt = payment.getProviderReceipt();
+        String receipt = providerReceipt != null && !providerReceipt.isBlank()
+                ? providerReceipt.trim()
+                : "RCP-" + payment.getPaymentId();
         return new PaymentResponse(
                 payment.getPaymentId(),
                 payment.getSessionId(),

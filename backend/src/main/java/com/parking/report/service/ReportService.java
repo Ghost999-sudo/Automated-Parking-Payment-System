@@ -1,5 +1,7 @@
 package com.parking.report.service;
 
+import com.parking.common.exception.ApiException;
+import com.parking.common.exception.ErrorCode;
 import com.parking.parkinglot.entity.ParkingLot;
 import com.parking.parkinglot.entity.ParkingLotStatus;
 import com.parking.parkinglot.repository.ParkingLotRepository;
@@ -44,6 +46,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,9 +120,12 @@ public class ReportService {
             String groupBy,
             Long lotId,
             PaymentMethod paymentMethod) {
-        String grouping = groupBy == null ? "DAY" : groupBy.toUpperCase(Locale.ROOT);
+        String grouping = groupBy == null ? "DAY" : groupBy.trim().toUpperCase(Locale.ROOT);
         if (!List.of("DAY", "WEEK", "MONTH").contains(grouping)) {
-            grouping = "DAY";
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.VALIDATION_FAILED.code(),
+                    "groupBy must be DAY, WEEK or MONTH");
         }
         List<Payment> payments = successfulPaymentsBetween(from, to, sessionIdsForLot(lotId), paymentMethod);
 

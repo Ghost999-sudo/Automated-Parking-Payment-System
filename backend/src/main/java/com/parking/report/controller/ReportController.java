@@ -1,5 +1,7 @@
 package com.parking.report.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.common.constants.ApiPaths;
 import com.parking.common.response.ApiResponse;
 import com.parking.payment.entity.PaymentMethod;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Reports", description = "ADMIN and ATTENDANT only; read-only")
+@SecurityRequirement(name = "bearerAuth")
 public class ReportController {
 
     private final ReportService reportService;

@@ -10,6 +10,7 @@ import com.parking.payment.dto.InitiatePaymentRequest;
 import com.parking.payment.dto.NormalizedCallback;
 import com.parking.payment.dto.PaymentResponse;
 import com.parking.payment.dto.RecordCashPaymentRequest;
+import com.parking.payment.exception.PaymentInitiationFailedException;
 import com.parking.payment.entity.Payment;
 import com.parking.payment.entity.PaymentMethod;
 import com.parking.payment.entity.PaymentStatus;
@@ -36,10 +37,17 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -62,6 +70,7 @@ public class PaymentService {
     private final Clock clock;
     private final ZoneId displayTimeZone;
     private final String callbackSecret;
+    private final TransactionTemplate shortTransaction;
 
     public PaymentService(
             PaymentRepository paymentRepository,
@@ -75,7 +84,8 @@ public class PaymentService {
             ObjectMapper objectMapper,
             Clock clock,
             @Qualifier("displayTimeZone") ZoneId displayTimeZone,
-            @Value("${parking.mpesa.callback-secret:}") String callbackSecret) {
+            @Value("${parking.mpesa.callback-secret:}") String callbackSecret,
+            PlatformTransactionManager transactionManager) {
         this.paymentRepository = paymentRepository;
         this.callbackService = callbackService;
         this.sessionRepository = sessionRepository;
@@ -88,18 +98,18 @@ public class PaymentService {
         this.clock = clock;
         this.displayTimeZone = displayTimeZone;
         this.callbackSecret = callbackSecret;
+        this.shortTransaction = new TransactionTemplate(transactionManager);
+        this.shortTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    public List<PaymentResponse> findAll(
-            AuthenticatedUser principal, Long sessionId, PaymentStatus status) {
-        List<Payment> payments = principal.role() == UserRole.OWNER
-                ? paymentRepository.findByOwnerId(principal.userId())
-                : paymentRepository.findAll(Sort.by("createdAt").descending());
-        return payments.stream()
-                .filter(payment -> sessionId == null || sessionId.equals(payment.getSessionId()))
-                .filter(payment -> status == null || payment.getPaymentStatus() == status)
-                .map(payment -> PaymentResponse.from(payment, clock, displayTimeZone))
-                .toList();
+    public Page<PaymentResponse> findAll(
+            AuthenticatedUser principal,
+            Long sessionId,
+            PaymentStatus status,
+            Pageable pageable) {
+        Long ownerId = principal.role() == UserRole.OWNER ? principal.userId() : null;
+        return paymentRepository.findByFilters(ownerId, sessionId, status, pageable)
+                .map(payment -> PaymentResponse.from(payment, clock, displayTimeZone));
     }
 
     public PaymentResponse findById(Long paymentId, AuthenticatedUser principal) {
@@ -110,38 +120,134 @@ public class PaymentService {
         return PaymentResponse.from(payment, clock, displayTimeZone);
     }
 
-    /** Initiates an M-Pesa STK push. A rejected request is kept as a FAILED attempt. */
-    @Transactional
+    /**
+     * Initiates an M-Pesa STK push. Provider rejection, timeout and malformed responses are
+     * preserved as FAILED payments and returned as a 502, never as a successful initiation.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PaymentResponse initiateMpesa(
-            InitiatePaymentRequest request, AuthenticatedUser principal, String ipAddress) {
-        ParkingSession session = sessionForPayment(request.sessionId(), principal);
-        BigDecimal amount = resolveAmount(request.amount(), session);
-        if (request.phoneNumber() == null || request.phoneNumber().isBlank()) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED.code(), "Phone number is required");
+            InitiatePaymentRequest request,
+            AuthenticatedUser principal,
+            String ipAddress,
+            String clientIdempotencyKey) {
+        String idempotencyKey = resolveIdempotencyKey(clientIdempotencyKey);
+        Payment replay = paymentRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+        if (replay != null) {
+            return replayInitiation(replay, request, principal);
         }
 
-        String idempotencyKey = "MP-" + UUID.randomUUID();
-        Payment payment = saveNewPayment(
-                session, principal.userId(), amount, PaymentMethod.MPESA, idempotencyKey, null, null);
-
+        PaymentInitiation initiation;
         try {
-            MpesaGateway.StkPushResult result = mpesaGateway.stkPush(
+            initiation = shortTransaction.execute(status -> {
+                ParkingSession session = sessionForPayment(request.sessionId(), principal);
+                BigDecimal amount = resolveAmount(request.amount(), session);
+                if (request.phoneNumber() == null || request.phoneNumber().isBlank()) {
+                    throw new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            ErrorCode.VALIDATION_FAILED.code(),
+                            "Phone number is required");
+                }
+                Payment payment = saveNewPayment(
+                        session,
+                        principal.userId(),
+                        amount,
+                        PaymentMethod.MPESA,
+                        idempotencyKey,
+                        null,
+                        null);
+                return new PaymentInitiation(
+                        payment.getPaymentId(), session.getSessionId(), amount);
+            });
+        } catch (DataIntegrityViolationException duplicate) {
+            Payment existing = paymentRepository.findByIdempotencyKey(idempotencyKey).orElseThrow();
+            return replayInitiation(existing, request, principal);
+        }
+
+        MpesaGateway.StkPushResult result;
+        try {
+            result = mpesaGateway.stkPush(
                     request.phoneNumber(),
-                    amount,
-                    "PAY" + session.getSessionId(),
+                    initiation.amount(),
+                    "PAY" + initiation.sessionId(),
                     "Parking payment",
                     idempotencyKey);
-            payment.setProviderReference(result.checkoutRequestId());
-            payment.setPaymentStatus(PaymentStatus.PENDING);
-            save(payment);
-            audit(principal.userId(), "PAYMENT_INITIATED", payment, ipAddress);
-        } catch (ApiException exception) {
+        } catch (RuntimeException exception) {
+            failInitiation(initiation.paymentId(), null, principal.userId(), ipAddress);
+            throw new PaymentInitiationFailedException(exception.getMessage());
+        }
+
+        String checkoutReference = result == null ? null : result.checkoutRequestId();
+        boolean accepted = result != null
+                && "0".equals(result.responseCode())
+                && checkoutReference != null
+                && !checkoutReference.isBlank();
+        if (!accepted) {
+            failInitiation(initiation.paymentId(), checkoutReference, principal.userId(), ipAddress);
+            String detail = result == null ? "empty provider response" : result.responseDescription();
+            throw new PaymentInitiationFailedException(detail);
+        }
+
+        Payment payment = shortTransaction.execute(status -> {
+            Payment pending = requirePayment(initiation.paymentId());
+            pending.setProviderReference(checkoutReference);
+            pending.setPaymentStatus(PaymentStatus.PENDING);
+            save(pending);
+            audit(principal.userId(), "PAYMENT_INITIATED", pending, ipAddress);
+            return pending;
+        });
+        return PaymentResponse.from(payment, clock, displayTimeZone);
+    }
+
+    private PaymentResponse replayInitiation(
+            Payment existing, InitiatePaymentRequest request, AuthenticatedUser principal) {
+        BigDecimal requestedAmount = resolveAmount(request.amount(), requireSession(request.sessionId()));
+        if (!existing.getSessionId().equals(request.sessionId())
+                || !principal.userId().equals(existing.getInitiatedBy())
+                || existing.getAmount().compareTo(requestedAmount) != 0) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    ErrorCode.PAYMENT_IDEMPOTENCY_CONFLICT.code(),
+                    "Idempotency key was used with a different payment request");
+        }
+        if (existing.getPaymentStatus() == PaymentStatus.FAILED) {
+            throw new PaymentInitiationFailedException("Previous payment initiation failed");
+        }
+        return PaymentResponse.from(existing, clock, displayTimeZone);
+    }
+
+    private static String resolveIdempotencyKey(String clientKey) {
+        if (clientKey == null || clientKey.isBlank()) {
+            return "MP-" + UUID.randomUUID();
+        }
+        String key = clientKey.trim();
+        if (key.length() > 100 || !key.matches("[A-Za-z0-9._-]+")) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.VALIDATION_FAILED.code(),
+                    "Idempotency-Key must contain only letters, digits, '.', '_' or '-' and be at most 100 characters");
+        }
+        return "CLI-" + key;
+    }
+
+    private void failInitiation(
+            Long paymentId, String providerReference, Long actorId, String ipAddress) {
+        shortTransaction.executeWithoutResult(status -> {
+            Payment payment = requirePayment(paymentId);
+            if (providerReference != null && !providerReference.isBlank()) {
+                payment.setProviderReference(providerReference);
+            }
             payment.setPaymentStatus(PaymentStatus.FAILED);
             save(payment);
-            audit(principal.userId(), "PAYMENT_FAILED", payment, ipAddress);
-        }
-        return PaymentResponse.from(payment, clock, displayTimeZone);
+            audit(actorId, "PAYMENT_FAILED", payment, ipAddress);
+        });
+    }
+
+    private Payment requirePayment(Long paymentId) {
+        return paymentRepository.findById(paymentId).orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND.code(), "Payment attempt not found"));
+    }
+
+    private record PaymentInitiation(Long paymentId, Long sessionId, BigDecimal amount) {
     }
 
     /** Pays a parking session from the owner's wallet. Balance and ledger move atomically. */
@@ -314,6 +420,12 @@ public class PaymentService {
                 amount,
                 accountReference,
                 receipt);
+    }
+
+    private ParkingSession requireSession(Long sessionId) {
+        return sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, ErrorCode.SESSION_NOT_FOUND.code(), "Parking session not found"));
     }
 
     private ParkingSession sessionForPayment(Long sessionId, AuthenticatedUser principal) {

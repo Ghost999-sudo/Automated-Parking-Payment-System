@@ -133,4 +133,33 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!-- Explicit opt-in: the initial NVD download requires network access. -->
+		<profile>
+			<id>security-scan</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.owasp</groupId>
+						<artifactId>dependency-check-maven</artifactId>
+						<!-- 13.0.0 has a no-key NVD update regression; 12.2.2 is the last working release. -->
+						<version>12.2.2</version>
+						<configuration>
+							<failBuildOnCVSS>7</failBuildOnCVSS>
+							<skipTestScope>true</skipTestScope>
+							<nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+						</configuration>
+						<executions>
+							<execution>
+								<goals>
+									<goal>check</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>

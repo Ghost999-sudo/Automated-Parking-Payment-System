@@ -3,6 +3,7 @@ package com.parking.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -240,6 +242,83 @@ class ParkingSessionAndTicketFlowTest {
     }
 
     @Test
+    void quoteChargesProratedStartedBillingBlocks() throws Exception {
+        String staffToken = login("phase5-attendant@test.local");
+        long lotId = createLot(staffToken, "Increment Lot", 10, ParkingLotStatus.ACTIVE);
+        createRule(staffToken, lotId, VehicleType.SEDAN, BigDecimal.valueOf(100), 0, 15);
+        long vehicleId = registerVehicle(staffToken, "KDA915Q", owner.getUserId());
+        long sessionId = checkIn(staffToken, vehicleId, lotId)
+                .path("session").path("sessionId").asLong();
+        jdbcTemplate.update(
+                "update parking_sessions set entry_time = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 16 MINUTE) "
+                        + "where session_id = ?",
+                sessionId);
+
+        mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/checkout-quote")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.billableMinutes").value(16))
+                .andExpect(jsonPath("$.data.billingIncrementMinutes").value(15))
+                .andExpect(jsonPath("$.data.billableUnits").value(2))
+                .andExpect(jsonPath("$.data.quotedFee").value(50));
+    }
+
+    @Test
+    void quoteHandlesMultiDayParkingWithZeroGrace() throws Exception {
+        String staffToken = login("phase5-attendant@test.local");
+        long lotId = createLot(staffToken, "Multi Day Lot", 10, ParkingLotStatus.ACTIVE);
+        createRule(staffToken, lotId, VehicleType.SEDAN, BigDecimal.valueOf(100), 0, 60);
+        long vehicleId = registerVehicle(staffToken, "KDA917S", owner.getUserId());
+        long sessionId = checkIn(staffToken, vehicleId, lotId)
+                .path("session").path("sessionId").asLong();
+        jdbcTemplate.update(
+                "update parking_sessions set entry_time = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 25 HOUR) "
+                        + "where session_id = ?",
+                sessionId);
+
+        mockMvc.perform(post(ApiPaths.BASE + "/sessions/" + sessionId + "/checkout-quote")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gracePeriodMinutes").value(0))
+                .andExpect(jsonPath("$.data.billableMinutes").value(1500))
+                .andExpect(jsonPath("$.data.billableUnits").value(25))
+                .andExpect(jsonPath("$.data.quotedFee").value(2500));
+    }
+
+    @Test
+    void ownerEstimateIsReadOnlyAndOwnerScoped() throws Exception {
+        String staffToken = login("phase5-attendant@test.local");
+        long lotId = createLot(staffToken, "Estimate Lot", 10, ParkingLotStatus.ACTIVE);
+        createRule(staffToken, lotId, VehicleType.SEDAN, BigDecimal.valueOf(100), 10, 60);
+        long vehicleId = registerVehicle(staffToken, "KDA916R", owner.getUserId());
+        long sessionId = checkIn(staffToken, vehicleId, lotId)
+                .path("session").path("sessionId").asLong();
+        jdbcTemplate.update(
+                "update parking_sessions set entry_time = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 71 MINUTE) "
+                        + "where session_id = ?",
+                sessionId);
+
+        String ownerToken = login("phase5-owner@test.local");
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/" + sessionId + "/estimate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sessionId").value(sessionId))
+                .andExpect(jsonPath("$.data.quotedFee").value(200))
+                .andExpect(jsonPath("$.data.sessionStatus").value("ACTIVE"));
+
+        String otherOwnerToken = login("phase5-other-owner@test.local");
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/" + sessionId + "/estimate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherOwnerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_NOT_FOUND"));
+
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/" + sessionId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
     void concurrentCompletionCannotCompleteSessionTwice() throws Exception {
         String token = login("phase5-attendant@test.local");
         long lotId = createLot(token, "Concurrent Lot", 10, ParkingLotStatus.ACTIVE);
@@ -314,6 +393,39 @@ class ParkingSessionAndTicketFlowTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_TICKET"));
+    }
+
+    @Test
+    void ticketValidationAcceptsTokenInHeaderOrBody() throws Exception {
+        String token = login("phase5-attendant@test.local");
+        long lotId = createLot(token, "Validate Lot", 10, ParkingLotStatus.ACTIVE);
+        createRule(token, lotId, VehicleType.SEDAN, BigDecimal.valueOf(100), 10, 60);
+        long vehicleId = registerVehicle(token, "KDA911L", owner.getUserId());
+        JsonNode checkIn = checkIn(token, vehicleId, lotId);
+        long sessionId = checkIn.path("session").path("sessionId").asLong();
+        String qrToken = checkIn.path("ticketToken").asText();
+
+        mockMvc.perform(post(ApiPaths.BASE + "/tickets/validate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header("X-Ticket-Token", qrToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true))
+                .andExpect(jsonPath("$.data.sessionId").value(sessionId));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/tickets/validate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("token", qrToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true))
+                .andExpect(jsonPath("$.data.sessionId").value(sessionId));
+
+        mockMvc.perform(post(ApiPaths.BASE + "/tickets/validate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
     }
 
     @Test
@@ -397,6 +509,45 @@ class ParkingSessionAndTicketFlowTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherOwnerToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_NOT_FOUND"));
+    }
+
+    @Test
+    void ownersOnlySeeTheirOwnActiveSessionsWhileStaffSeeAll() throws Exception {
+        String staffToken = login("phase5-attendant@test.local");
+        long lotId = createLot(staffToken, "Active Scope Lot", 10, ParkingLotStatus.ACTIVE);
+        createRule(staffToken, lotId, VehicleType.SEDAN, BigDecimal.valueOf(100), 10, 60);
+        long ownerVehicle = registerVehicle(staffToken, "KDA912N", owner.getUserId());
+        long otherVehicle = registerVehicle(staffToken, "KDA913P", otherOwner.getUserId());
+        long ownerSession = checkIn(staffToken, ownerVehicle, lotId)
+                .path("session").path("sessionId").asLong();
+        long otherSession = checkIn(staffToken, otherVehicle, lotId)
+                .path("session").path("sessionId").asLong();
+
+        String ownerToken = login("phase5-owner@test.local");
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/active")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "1"))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].sessionId").value(ownerSession))
+                .andExpect(jsonPath("$.data[0].vehicleId").value(ownerVehicle));
+
+        String otherOwnerToken = login("phase5-other-owner@test.local");
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/active")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherOwnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].sessionId").value(otherSession));
+
+        String adminToken = login("phase5-admin@test.local");
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/active")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+        mockMvc.perform(get(ApiPaths.BASE + "/sessions/active")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
     }
 
     private User saveUser(String fullName, String email, UserRole role) {

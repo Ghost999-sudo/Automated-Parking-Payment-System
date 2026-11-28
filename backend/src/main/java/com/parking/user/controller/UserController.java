@@ -1,5 +1,7 @@
 package com.parking.user.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.auth.service.AuthenticatedUser;
 import com.parking.common.response.ApiResponse;
 import com.parking.common.constants.ApiPaths;
@@ -25,9 +27,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Users", description = "ADMIN-only user administration")
+@SecurityRequirement(name = "bearerAuth")
 @RequestMapping(ApiPaths.BASE + "/users")
 public class UserController {
 
@@ -40,9 +45,15 @@ public class UserController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<UserResponse>>> list() {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Users retrieved", userService.findAll(), clock));
+    public ResponseEntity<ApiResponse<List<UserResponse>>> list(
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(page, size, sort, "userId");
+        var result = userService.findAll(pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success("Users retrieved", result.getContent(), clock));
     }
 
     @PostMapping

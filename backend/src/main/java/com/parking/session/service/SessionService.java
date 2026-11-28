@@ -33,7 +33,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -160,11 +161,12 @@ public class SessionService {
                 ticketService.qrDataUri(token));
     }
 
-    public List<ParkingSessionResponse> findActive() {
-        return sessionRepository.findByStatusIn(ACTIVE_STATUSES, Sort.by("entryTime").descending())
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<ParkingSessionResponse> findActive(AuthenticatedUser principal, Pageable pageable) {
+        Page<ParkingSession> sessions = principal.role() == UserRole.OWNER
+                ? sessionRepository.findByStatusInAndVehicleOwnerId(
+                        ACTIVE_STATUSES, principal.userId(), pageable)
+                : sessionRepository.findByStatusIn(ACTIVE_STATUSES, pageable);
+        return sessions.map(this::toResponse);
     }
 
     public ParkingSessionResponse findById(Long sessionId, AuthenticatedUser principal) {
@@ -173,16 +175,14 @@ public class SessionService {
         return toResponse(session);
     }
 
-    public List<ParkingSessionResponse> findByVehicleId(Long vehicleId, AuthenticatedUser principal) {
+    public Page<ParkingSessionResponse> findByVehicleId(
+            Long vehicleId, AuthenticatedUser principal, Pageable pageable) {
         vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND, ErrorCode.VEHICLE_NOT_FOUND.code(), "Vehicle not found"));
         ensureOwnerMayAccess(vehicleId, principal);
 
-        return sessionRepository.findByVehicleId(vehicleId, Sort.by("entryTime").descending())
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return sessionRepository.findByVehicleId(vehicleId, pageable).map(this::toResponse);
     }
 
     @Transactional
@@ -195,17 +195,9 @@ public class SessionService {
         }
 
         Instant quotedAt = clock.instant();
-        long totalMinutes = Math.max(0, Duration.between(session.getEntryTime(), quotedAt).toMinutes());
-        long gracePeriod = session.getGracePeriodSnapshot();
-        long billableMinutes = Math.max(0, totalMinutes - gracePeriod);
-        int increment = session.getBillingIncrementSnapshot();
-        long billableUnits = billableMinutes == 0
-                ? 0
-                : (billableMinutes + increment - 1) / increment;
+        FeeBreakdown breakdown = calculateFee(session, quotedAt);
 
-        BigDecimal fee = session.getHourlyRateSnapshot()
-                .multiply(BigDecimal.valueOf(billableUnits))
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal fee = breakdown.fee();
 
         session.setCalculatedFee(fee);
         session.setStatus(ParkingSessionStatus.AWAITING_PAYMENT);
@@ -218,18 +210,18 @@ public class SessionService {
                 "CHECKOUT_QUOTED",
                 "PARKING_SESSION",
                 saved.getSessionId(),
-                Map.of("quotedFee", fee, "billableUnits", billableUnits),
+                Map.of("quotedFee", fee, "billableUnits", breakdown.billableUnits()),
                 ipAddress);
 
         return CheckoutQuoteResponse.of(
                 saved.getSessionId(),
                 quotedAt,
                 saved.getEntryTime(),
-                totalMinutes,
-                gracePeriod,
-                billableMinutes,
-                increment,
-                billableUnits,
+                breakdown.totalMinutes(),
+                breakdown.gracePeriodMinutes(),
+                breakdown.billableMinutes(),
+                breakdown.billingIncrementMinutes(),
+                breakdown.billableUnits(),
                 saved.getHourlyRateSnapshot(),
                 fee,
                 saved.getCurrency(),
@@ -272,6 +264,63 @@ public class SessionService {
                 ipAddress);
         return toResponse(saved);
     }
+
+    /** Read-only estimate for an owning OWNER; it never changes the session status. */
+    public CheckoutQuoteResponse estimate(Long sessionId, AuthenticatedUser principal) {
+        ParkingSession session = requireSession(sessionId);
+        ensureOwnerMayAccess(session.getVehicleId(), principal);
+        if (session.getStatus() != ParkingSessionStatus.ACTIVE
+                && session.getStatus() != ParkingSessionStatus.AWAITING_PAYMENT) {
+            throw invalidStatus();
+        }
+
+        Instant estimatedAt = clock.instant();
+        FeeBreakdown breakdown = calculateFee(session, estimatedAt);
+        return CheckoutQuoteResponse.of(
+                session.getSessionId(),
+                estimatedAt,
+                session.getEntryTime(),
+                breakdown.totalMinutes(),
+                breakdown.gracePeriodMinutes(),
+                breakdown.billableMinutes(),
+                breakdown.billingIncrementMinutes(),
+                breakdown.billableUnits(),
+                session.getHourlyRateSnapshot(),
+                breakdown.fee(),
+                session.getCurrency(),
+                session.getStatus(),
+                displayTimeZone);
+    }
+
+    private FeeBreakdown calculateFee(ParkingSession session, Instant at) {
+        long totalMinutes = Math.max(0, Duration.between(session.getEntryTime(), at).toMinutes());
+        long gracePeriod = session.getGracePeriodSnapshot();
+        long billableMinutes = Math.max(0, totalMinutes - gracePeriod);
+        int increment = session.getBillingIncrementSnapshot();
+        long billableUnits = billableMinutes == 0
+                ? 0
+                : (billableMinutes + increment - 1) / increment;
+
+        BigDecimal fee = session.getHourlyRateSnapshot()
+                .multiply(BigDecimal.valueOf(billableUnits))
+                .multiply(BigDecimal.valueOf(increment))
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+        return new FeeBreakdown(
+                totalMinutes,
+                gracePeriod,
+                billableMinutes,
+                increment,
+                billableUnits,
+                fee);
+    }
+
+    private record FeeBreakdown(
+            long totalMinutes,
+            long gracePeriodMinutes,
+            long billableMinutes,
+            long billingIncrementMinutes,
+            long billableUnits,
+            BigDecimal fee) {}
 
     private ParkingSession requireSession(Long sessionId) {
         return sessionRepository.findById(sessionId)

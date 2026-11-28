@@ -213,7 +213,9 @@ class PricingRuleFlowTest {
 
         mockMvc.perform(get(ApiPaths.BASE + "/pricing-rules")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + attendantToken))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("X-Page-Size", "50"));
     }
 
     @Test

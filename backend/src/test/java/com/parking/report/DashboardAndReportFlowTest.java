@@ -98,6 +98,33 @@ class DashboardAndReportFlowTest {
     }
 
     @Test
+    void revenueBucketsUseNairobiLocalBoundaries() throws Exception {
+        String staffToken = login("phase7-attendant@test.local");
+        String adminToken = login("phase7-admin@test.local");
+        long lotId = createLot(adminToken, "Timezone Lot", 10);
+        createPricingRule(adminToken, lotId);
+        long vehicle = createVehicle(staffToken, owner.getUserId(), "KDC704D");
+        long session = checkIn(staffToken, vehicle, lotId);
+        quote(staffToken, session);
+        cash(staffToken, session, 200);
+        long paymentId = jdbcTemplate.queryForObject(
+                "select payment_id from payments where session_id = ?", Long.class, session);
+        jdbcTemplate.update(
+                "update payments set paid_at = '2026-01-01 21:30:00' where payment_id = ?", paymentId);
+
+        JsonNode report = data(mockMvc.perform(get(ApiPaths.BASE + "/reports/revenue")
+                        .param("from", "2026-01-01T00:00:00Z")
+                        .param("to", "2026-01-02T23:59:59Z")
+                        .param("groupBy", "DAY")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(report.path("buckets").get(0).path("period").asText()).isEqualTo("2026-01-02");
+        assertThat(report.path("from").asText()).endsWith("+03:00");
+        assertThat(report.path("to").asText()).endsWith("+03:00");
+    }
+
+    @Test
     void dashboardSummaryReflectsPaymentsCapacityAndSessions() throws Exception {
         String staffToken = login("phase7-attendant@test.local");
         String adminToken = login("phase7-admin@test.local");
@@ -170,6 +197,12 @@ class DashboardAndReportFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.groupBy").value("MONTH"))
                 .andExpect(jsonPath("$.data.buckets.length()").value(1));
+
+        mockMvc.perform(get(ApiPaths.BASE + "/reports/revenue")
+                        .param("groupBy", "HOUR")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
 
         JsonNode mpesaOnly = data(mockMvc.perform(get(ApiPaths.BASE + "/reports/revenue")
                         .param("paymentMethod", "MPESA")

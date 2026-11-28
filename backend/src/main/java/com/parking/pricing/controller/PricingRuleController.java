@@ -1,5 +1,7 @@
 package com.parking.pricing.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.parking.auth.security.CurrentUserProvider;
 import com.parking.common.constants.ApiPaths;
 import com.parking.common.response.ApiResponse;
@@ -21,9 +23,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Pricing rules", description = "Read: ADMIN, ATTENDANT. Write: ADMIN")
+@SecurityRequirement(name = "bearerAuth")
 @RequestMapping(ApiPaths.BASE + "/pricing-rules")
 public class PricingRuleController {
 
@@ -39,9 +44,15 @@ public class PricingRuleController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<PricingRuleResponse>>> list() {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Pricing rules retrieved", pricingRuleService.findAll(), clock));
+    public ResponseEntity<ApiResponse<List<PricingRuleResponse>>> list(
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        var pageable = com.parking.common.pagination.PageRequestParser.parse(page, size, sort, "pricingRuleId");
+        var result = pricingRuleService.findAll(pageable);
+        return ResponseEntity.ok()
+                .headers(com.parking.common.pagination.PageHeaders.from(result))
+                .body(ApiResponse.success("Pricing rules retrieved", result.getContent(), clock));
     }
 
     @PostMapping

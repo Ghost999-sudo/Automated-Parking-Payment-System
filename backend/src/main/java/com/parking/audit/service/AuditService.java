@@ -39,6 +39,17 @@ public class AuditService {
                 userId, action, entityType, entityId, json, truncate(ipAddress, 45)));
     }
 
+    /** System-originated events have no user actor; the detail map records the SYSTEM actor type. */
+    public void recordSystem(String action, String entityType, Long entityId,
+            Map<String, Object> details, String source) {
+        Map<String, Object> enriched = new java.util.LinkedHashMap<>();
+        enriched.put("actorType", "SYSTEM");
+        if (details != null) {
+            enriched.putAll(details);
+        }
+        record(null, action, entityType, entityId, enriched, source);
+    }
+
     private static String truncate(String value, int maxLength) {
         if (value == null || value.length() <= maxLength) {
             return value;
