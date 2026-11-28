@@ -14,7 +14,7 @@ The authoritative functional reference is [`../backend.md`](../backend.md). The 
 
 ## Current status
 
-Phases 1 through 4 are implemented.
+Phases 1 through 6 are implemented.
 
 Phase 1 (backend foundation):
 
@@ -60,7 +60,32 @@ Phase 4 (pricing management):
 - Audit records for pricing changes
 - Session pricing snapshots remain unchanged when a rule is edited
 
-Session, ticket, payment, wallet and reporting endpoints remain for later phases. Vehicle parking history is introduced with the session module.
+Phase 5 (parking sessions and QR tickets):
+
+- Vehicle check-in with backend-generated entry timestamps
+- Pessimistic facility locking so concurrent check-ins cannot exceed capacity
+- Duplicate active-session prevention per vehicle and facility
+- Applicable pricing-rule lookup with immutable rate/grace/increment snapshots
+- Checkout quotations using the documented grace-period and increment formula
+- Session completion that records the exit time and locks the session
+- Cryptographically secure QR tokens stored as SHA-256 hashes (never plaintext)
+- QR ticket generation via ZXing, validation, reissue and invalidation
+- Ticket event history and audit records for all session/ticket actions
+- Owner-scoped session and vehicle-history visibility
+
+Phase 6 (payments and wallet):
+
+- M-Pesa STK-push initiation through a real Daraja client with a deterministic simulated gateway for local/offline testing
+- Cash payments recorded by authorized staff with receipt numbers
+- Owner wallet payments with row locking and atomic balance/ledger updates
+- Wallet deposits credited only after verified provider callbacks
+- Idempotent callback processing protected by a shared secret from the environment
+- Callback amount/reference verification; mismatched or failed callbacks never mark payments successful
+- Multiple payment attempts with a cap on the successful total
+- Session completion gated on verified successful payments covering the quoted fee
+- Owner-scoped payment visibility; financial records are never deleted
+
+Dashboard and reporting endpoints remain for later phases.
 
 ## Documentation
 

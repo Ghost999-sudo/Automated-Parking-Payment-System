@@ -79,6 +79,33 @@ Phase 4 coverage:
 - Attendants can read pricing rules but cannot modify them
 - Editing a pricing rule leaves existing session snapshots unchanged
 
-Tests seed temporary users, vehicles, facilities, pricing rules and sessions in the isolated schema and clean them up before each test.
+Phase 5 coverage:
 
-Future phases will add check-in, QR ticket, payment, callback and transaction-rollback tests.
+- Attendants can check in a vehicle and receive a QR ticket with a PNG data URI
+- Ticket events record token generation
+- A vehicle cannot have two active sessions at the same facility
+- A full or inactive facility rejects check-in
+- Check-in without an applicable pricing rule is rejected
+- Checkout quotations apply the grace-period and increment formula
+- Completing a session records the exit time and prevents further quotations
+- Invalid, invalidated and reissued tokens are rejected by validation
+- Reissuing invalidates the previous token and records both events
+- Completed sessions cannot have tickets reissued
+- Owners only see their own sessions and vehicle history
+
+Phase 6 coverage:
+
+- Cash payments record the responsible attendant and permit session completion
+- A fully paid session cannot accept another payment or quotation
+- Wallet deposits are credited only after a verified callback and write a ledger entry
+- Wallet parking deductions keep balance and ledger consistent
+- Insufficient wallet balance prevents payment and leaves the session incomplete
+- Failed M-Pesa callbacks do not complete sessions
+- Verified M-Pesa callbacks allow completion; duplicate callbacks are ignored
+- Callback amount mismatches mark attempts as FAILED
+- Callbacks without the shared secret are rejected
+- Owners cannot see other owners' payments, record cash or pay from staff wallets
+
+Tests seed temporary users, vehicles, facilities, pricing rules, sessions, tickets, payments and wallets in the isolated schema and clean every dependent table in FK-safe order before each test. M-Pesa runs in deterministic simulated mode during tests; no external network calls are made.
+
+Future phases will add dashboard, reporting and transaction-rollback tests.

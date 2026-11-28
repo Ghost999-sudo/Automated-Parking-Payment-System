@@ -76,7 +76,12 @@ class VehicleAndFacilityFlowTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("delete from payment_callbacks");
+        jdbcTemplate.update("delete from wallet_transactions");
+        jdbcTemplate.update("delete from payments");
+        jdbcTemplate.update("delete from ticket_events");
         jdbcTemplate.update("delete from parking_sessions");
+        jdbcTemplate.update("delete from wallets");
         auditLogRepository.deleteAll();
         pricingRuleRepository.deleteAll();
         vehicleRepository.deleteAll();

@@ -23,11 +23,14 @@ Copy `.env.example` to `.env` and fill in the values. The filled `.env` file is 
 | `TEST_DB_USERNAME` | Yes for tests | Dedicated MariaDB test user, not `root` |
 | `TEST_DB_PASSWORD` | Yes for tests | Password for the dedicated test user |
 | `TEST_JWT_SECRET` | Yes for tests | JWT secret used only by tests |
-| `MPESA_CONSUMER_KEY` | Phase 6 | Daraja consumer key |
-| `MPESA_CONSUMER_SECRET` | Phase 6 | Daraja consumer secret |
-| `MPESA_SHORTCODE` | Phase 6 | Daraja shortcode |
-| `MPESA_PASSKEY` | Phase 6 | Daraja passkey |
-| `MPESA_CALLBACK_URL` | Phase 6 | Public callback URL |
+| `MPESA_MODE` | No | `simulated` (default, offline) or `real` (official Daraja API) |
+| `MPESA_BASE_URL` | No | Daraja base URL; defaults to the sandbox URL |
+| `MPESA_CONSUMER_KEY` | Real mode | Daraja consumer key |
+| `MPESA_CONSUMER_SECRET` | Real mode | Daraja consumer secret |
+| `MPESA_SHORTCODE` | Real mode | Daraja shortcode |
+| `MPESA_PASSKEY` | Real mode | Daraja passkey |
+| `MPESA_CALLBACK_URL` | Real mode | Public callback URL registered with Daraja |
+| `MPESA_CALLBACK_SECRET` | Yes | Shared secret checked on every callback (`X-Callback-Secret` header or `secret` query parameter) |
 
 Generate `JWT_SECRET` with a secure random source and keep it at least 32 characters long.
 

@@ -73,6 +73,34 @@ Each module may contain controllers, services, repositories, entities, DTOs, map
 | `PricingRuleService` | Rate validation, period validation, overlap checks and audit records |
 | `PricingRuleController` | Pricing-rule CRUD and status endpoints |
 
+## Phase 5 components
+
+| Component | Responsibility |
+|---|---|
+| `ParkingSession` / `ParkingSessionStatus` | JPA mapping of the existing `parking_sessions` table; the generated column is unmapped |
+| `ParkingSessionRepository` | Active-session lookups, vehicle history and token-hash lookup |
+| `SessionService` | Check-in, capacity locking, pricing snapshots, quotations and completion |
+| `SessionController` | Session and vehicle-history endpoints |
+| `TicketEvent` / `TicketEventType` | JPA mapping of the existing `ticket_events` table |
+| `TicketService` | Secure token generation, SHA-256 hashing, ZXing QR encoding and ticket lifecycle |
+| `TicketController` | Ticket generation, validation, reissue and invalidation endpoints |
+
+## Phase 6 components
+
+| Component | Responsibility |
+|---|---|
+| `Payment` / `PaymentMethod` / `PaymentStatus` | JPA mapping of payment attempts; status transitions preserve all attempts |
+| `PaymentRepository` | Session/owner lookups and successful-amount aggregation |
+| `PaymentCallback` / `CallbackProcessingStatus` | Idempotent provider callback records with JSON payloads |
+| `MpesaGateway` | Provider boundary; `DarajaMpesaGateway` for real STK push, `SimulatedMpesaGateway` for offline use |
+| `PaymentService` | Payment initiation, cash recording, callback verification and owner scoping |
+| `PaymentController` | Payment endpoints and public callback endpoint |
+| `Wallet` / `WalletTransaction` | One wallet per owner and its append-only ledger |
+| `WalletService` | Locked balance changes with matching ledger entries in the same transaction |
+| `WalletController` | Wallet balance, history and deposit initiation endpoints |
+
+Session completion is gated on the sum of `SUCCESS` payments covering `calculated_fee`. Wallet balance changes and their ledger entry share one database transaction, and a locked wallet row prevents concurrent overdrafts.
+
 ## Time policy
 
 - Backend-generated timestamps use a UTC `Clock`.
@@ -83,7 +111,7 @@ Each module may contain controllers, services, repositories, entities, DTOs, map
 
 ## Security boundary
 
-All `/api/v1/**` endpoints require authentication by default. Only login, Swagger/OpenAPI paths, CORS preflight and `/error` are public.
+All `/api/v1/**` endpoints require authentication by default. Only login, Swagger/OpenAPI paths, CORS preflight, `/error` and the provider callback endpoint are public. The callback endpoint requires a shared secret instead of a JWT.
 
 | Path | Access |
 |---|---|
@@ -94,5 +122,14 @@ All `/api/v1/**` endpoints require authentication by default. Only login, Swagge
 | `/api/v1/parking-lots/**` writes | `ADMIN` |
 | `/api/v1/pricing-rules/**` reads | `ADMIN`, `ATTENDANT` |
 | `/api/v1/pricing-rules/**` writes | `ADMIN` |
+| `/api/v1/sessions/**` reads | `ADMIN`, `ATTENDANT`, `OWNER` (owners are scoped to their own vehicles) |
+| `/api/v1/sessions/**` writes | `ADMIN`, `ATTENDANT` |
+| `/api/v1/tickets/**` | `ADMIN`, `ATTENDANT` |
+| `/api/v1/payments/callback` | public, shared secret required |
+| `/api/v1/payments` reads | `ADMIN`, `ATTENDANT`, `OWNER` (owners are scoped) |
+| `/api/v1/payments/mpesa` | `ADMIN`, `ATTENDANT`, owning `OWNER` |
+| `/api/v1/payments/wallet` | owning `OWNER` |
+| `/api/v1/payments/cash` | `ADMIN`, `ATTENDANT` |
+| `/api/v1/wallet/**` | `OWNER` (own wallet only) |
 
 Every JWT request resolves the current user from the database, so deactivation or role changes take effect immediately. Passwords are hashed with BCrypt. JWT secret and all database credentials are supplied through environment variables and are never committed.

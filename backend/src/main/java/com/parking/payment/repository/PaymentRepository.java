@@ -1,0 +1,32 @@
+package com.parking.payment.repository;
+
+import com.parking.payment.entity.Payment;
+import com.parking.payment.entity.PaymentStatus;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface PaymentRepository extends JpaRepository<Payment, Long> {
+
+    List<Payment> findBySessionId(Long sessionId, Sort sort);
+
+    Optional<Payment> findByIdempotencyKey(String idempotencyKey);
+
+    Optional<Payment> findByProviderReference(String providerReference);
+
+    @Query("select p.amount from Payment p "
+            + "where p.sessionId = :sessionId and p.paymentStatus = :status")
+    List<BigDecimal> findAmountsBySessionIdAndStatus(
+            @Param("sessionId") Long sessionId, @Param("status") PaymentStatus status);
+
+    @Query(value = "select p.* from payments p "
+            + "join parking_sessions s on s.session_id = p.session_id "
+            + "join vehicles v on v.vehicle_id = s.vehicle_id "
+            + "where v.owner_id = :ownerId order by p.created_at desc",
+            nativeQuery = true)
+    List<Payment> findByOwnerId(@Param("ownerId") Long ownerId);
+}

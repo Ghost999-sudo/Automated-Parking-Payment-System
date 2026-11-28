@@ -63,10 +63,15 @@ class AuthAndUserFlowTest {
     @BeforeEach
     void setUp() {
         // Clean every dependent table in FK-safe order so the suite is independent of class order.
+        jdbcTemplate.update("delete from payment_callbacks");
+        jdbcTemplate.update("delete from wallet_transactions");
+        jdbcTemplate.update("delete from payments");
+        jdbcTemplate.update("delete from ticket_events");
         jdbcTemplate.update("delete from parking_sessions");
         jdbcTemplate.update("delete from pricing_rules");
         jdbcTemplate.update("delete from vehicles");
         jdbcTemplate.update("delete from parking_lots");
+        jdbcTemplate.update("delete from wallets");
         auditLogRepository.deleteAll();
         userRepository.deleteAll();
 
