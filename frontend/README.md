@@ -92,6 +92,16 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 - Staff-only method/date/lot/status filtering uses the existing `GET /reports/payments` endpoint and clearly labels its totals, payment rows and outstanding sessions.
 - Attendants have the same backend payment read/report access as admins; owners see only payments scoped to their vehicles. Staff cannot access wallet routes or wallet deposits.
 
+### Phase 9 — reports and user management
+
+- Staff-only `/reports` page uses real backend report endpoints: `/reports/revenue`, `/reports/sessions`, `/reports/payments`, `/reports/occupancy`.
+- Revenue report supports only backend filters `from`, `to`, `groupBy`, `lotId`, `paymentMethod`; session report supports `from`, `to`, `lotId`, `status`, `vehicleId`, `vehicleType`; payment report supports `from`, `to`, `lotId`, `method`, `status`; occupancy supports `from`, `to`, `lotId`.
+- Report dates are converted to ISO instants; report tables clearly label totals, buckets, payment attempts, outstanding sessions and occupancy rows from backend responses.
+- CSV/PDF export, audit-log viewing and system settings management are not presented as working features because the backend does not expose them.
+- Admin-only `/users` management uses real backend endpoints: `GET/POST /users`, `GET/PUT /users/{id}`, `PATCH /users/{id}/status`.
+- User forms follow backend contracts: create includes `password` and `role`; update uses full `UpdateUserRequest` fields; status changes use the dedicated status endpoint only.
+- Admin can activate/deactivate accounts through backend status endpoint; self-deactivation is blocked in the UI as a safety guard. No audit-log or system-settings screens are invented.
+
 Later feature pages and operational workflows remain deferred. Role checks in the navigation and routes are UX-only; the backend remains authoritative.
 
 ## Setup
@@ -133,7 +143,7 @@ The backend must be running separately with its required database and JWT enviro
 
 ## Verification
 
-Phase 6, Phase 7 and Phase 8 frontend verification:
+Phase 6, Phase 7, Phase 8 and Phase 9 frontend verification:
 
 - `npm run typecheck`, `npm run lint` and `npm run format:check` pass.
 - `npm test -- --reporter=verbose` passes: 30 test files, 145 tests.

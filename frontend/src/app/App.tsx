@@ -9,8 +9,13 @@ import { ParkingLotFormPage } from '@/features/parking-lots/pages/ParkingLotForm
 import { ParkingLotsPage } from '@/features/parking-lots/pages/ParkingLotsPage';
 import { PaymentDetailPage } from '@/features/payments/pages/PaymentDetailPage';
 import { PaymentsPage } from '@/features/payments/pages/PaymentsPage';
+import { ReportsPage } from '@/features/reports/pages/ReportsPage';
 import { ParkingOperationsPage } from '@/features/sessions/pages/ParkingOperationsPage';
 import { TicketsPage } from '@/features/tickets/pages/TicketsPage';
+import { UserCreatePage } from '@/features/users/pages/UserCreatePage';
+import { UserDetailPage } from '@/features/users/pages/UserDetailPage';
+import { UserEditPage } from '@/features/users/pages/UserEditPage';
+import { UsersPage } from '@/features/users/pages/UsersPage';
 import { WalletPage } from '@/features/wallet/pages/WalletPage';
 import { VehicleDetailPage } from '@/features/vehicles/pages/VehicleDetailPage';
 import { VehicleFormPage } from '@/features/vehicles/pages/VehicleFormPage';
@@ -31,6 +36,7 @@ export default function App() {
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'ATTENDANT']} />}>
             <Route path="/dashboard" element={<StaffDashboardPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['OWNER']} />}>
@@ -58,6 +64,10 @@ export default function App() {
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
             <Route path="/parking-lots/new" element={<ParkingLotFormPage mode="create" />} />
             <Route path="/parking-lots/:id/edit" element={<ParkingLotFormPage mode="edit" />} />
+            <Route path="/users" element={<UsersPage />} />
+            <Route path="/users/new" element={<UserCreatePage />} />
+            <Route path="/users/:id" element={<UserDetailPage />} />
+            <Route path="/users/:id/edit" element={<UserEditPage />} />
           </Route>
 
           {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystemPage />} />}

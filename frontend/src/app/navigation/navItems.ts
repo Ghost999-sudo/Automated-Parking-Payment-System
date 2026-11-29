@@ -122,8 +122,7 @@ export const navItems: NavItem[] = [
     roles: ['ADMIN'],
     icon: Users,
     group: 'Management',
-    available: false,
-    phase: 'Phase 9',
+    available: true,
   },
   {
     id: 'payments',
@@ -150,8 +149,7 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: BarChart3,
     group: 'Insights',
-    available: false,
-    phase: 'Phase 9',
+    available: true,
   },
 ];
 

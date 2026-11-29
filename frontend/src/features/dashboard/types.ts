@@ -140,3 +140,8 @@ export interface PaymentReportResponse {
   payments: PaymentResponse[];
   outstanding: OutstandingPaymentResponse[];
 }
+
+export interface SessionReportResponse {
+  totalSessions: number;
+  sessions: ParkingSessionResponse[];
+}

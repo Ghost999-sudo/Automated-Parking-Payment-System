@@ -1,0 +1,159 @@
+import { Badge, type BadgeTone } from '@/components/common/Badge';
+import { Button } from '@/components/common/Button';
+import { Card } from '@/components/common/Card';
+import { PageHeader } from '@/components/common/PageHeader';
+import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
+import { humanizeStatus } from '@/features/dashboard/utils/status';
+import { useAuth } from '@/features/auth/authContext';
+import { ROLE_LABELS } from '@/lib/auth/roles';
+import { formatDateTime } from '@/lib/format';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useUser } from '../hooks/useUser';
+import { userService } from '../services/userService';
+import type { UserStatus } from '../types';
+import { userServerMessage } from '../utils/errors';
+
+const statusTones: Record<UserStatus, BadgeTone> = {
+  ACTIVE: 'success',
+  INACTIVE: 'neutral',
+};
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border-b border-border py-3 last:border-0 sm:grid sm:grid-cols-3 sm:gap-4">
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="mt-1 text-sm text-ink-900 sm:col-span-2 sm:mt-0">{value}</dd>
+    </div>
+  );
+}
+
+export function UserDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
+  const userId = Number(id);
+  const validId = Number.isInteger(userId) && userId > 0 ? userId : null;
+  const userQuery = useUser(validId);
+  const data = userQuery.data;
+
+  const statusMutation = useMutation({
+    mutationFn: (status: UserStatus) => userService.changeStatus(validId as number, { status }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['users'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+    },
+  });
+
+  const isSelf = currentUser?.userId === validId;
+  const nextStatus: UserStatus | null = data
+    ? data.status === 'ACTIVE'
+      ? 'INACTIVE'
+      : 'ACTIVE'
+    : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="User account"
+        title={data?.fullName ?? 'User details'}
+        description="Backend-reported user profile and administrative status."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
+              loading={userQuery.isFetching && !userQuery.isLoading}
+              onClick={() => void userQuery.refetch()}
+            >
+              Refresh
+            </Button>
+            {data && (
+              <Button variant="secondary" onClick={() => navigate(`/users/${data.userId}/edit`)}>
+                Edit user
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <Button variant="ghost" onClick={() => navigate('/users')}>
+        Back to users
+      </Button>
+
+      <DashboardSection
+        title="User information"
+        description="Only backend-supported user fields are shown."
+        loading={userQuery.isLoading}
+        error={userQuery.error}
+        onRetry={() => void userQuery.refetch()}
+        empty={userQuery.isSuccess && !data}
+      >
+        {data && (
+          <>
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <Badge tone={statusTones[data.status]} dot>
+                {humanizeStatus(data.status)}
+              </Badge>
+              <Badge tone="info">{ROLE_LABELS[data.role]}</Badge>
+            </div>
+            <dl>
+              <DetailRow label="User ID" value={`#${data.userId}`} />
+              <DetailRow label="Full name" value={data.fullName} />
+              <DetailRow label="Email" value={data.email} />
+              <DetailRow label="Phone" value={data.phone ?? 'Not provided'} />
+              <DetailRow label="Role" value={ROLE_LABELS[data.role]} />
+              <DetailRow label="Status" value={humanizeStatus(data.status)} />
+              <DetailRow label="Created at" value={formatDateTime(data.createdAt)} />
+              <DetailRow label="Updated at" value={formatDateTime(data.updatedAt)} />
+            </dl>
+          </>
+        )}
+      </DashboardSection>
+
+      {data && nextStatus && (
+        <Card
+          title="Account status"
+          description="Status changes use the backend PATCH /users/{id}/status endpoint."
+        >
+          {isSelf && nextStatus === 'INACTIVE' ? (
+            <p className="text-sm text-slate-600">
+              You cannot deactivate the account currently signed in from this screen.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-slate-600">
+                {nextStatus === 'INACTIVE'
+                  ? 'Deactivating prevents the user from logging in. Historical records are preserved by the backend.'
+                  : 'Reactivating allows this account to sign in again if credentials are valid.'}
+              </p>
+              <Button
+                variant={nextStatus === 'INACTIVE' ? 'danger' : 'secondary'}
+                loading={statusMutation.isPending}
+                disabled={statusMutation.isPending}
+                onClick={() => statusMutation.mutate(nextStatus)}
+              >
+                {nextStatus === 'INACTIVE' ? 'Deactivate user' : 'Activate user'}
+              </Button>
+              {statusMutation.error && (
+                <p role="alert" className="text-sm text-danger-700">
+                  {userServerMessage(statusMutation.error, 'The user status could not be updated.')}
+                </p>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {!validId && (
+        <Card title="Invalid user link">
+          <p className="text-sm text-slate-600">That user link is not valid.</p>
+        </Card>
+      )}
+    </div>
+  );
+}

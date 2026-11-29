@@ -17,6 +17,7 @@ import { dashboardService } from '@/features/dashboard/services/dashboardService
 import { parkingLotService } from '@/features/parking-lots/services/parkingLotService';
 import { paymentService } from '@/features/payments/services/paymentService';
 import { sessionService } from '@/features/sessions/services/sessionService';
+import { userService } from '@/features/users/services/userService';
 import { vehicleService } from '@/features/vehicles/services/vehicleService';
 import { walletService } from '@/features/wallet/services/walletService';
 import { writeAuthToken } from '@/lib/auth/storage';
@@ -39,6 +40,7 @@ vi.mock('@/features/dashboard/services/dashboardService', () => ({
     getRevenueReport: vi.fn(),
     getOccupancyReport: vi.fn(),
     getPaymentReport: vi.fn(),
+    getSessionReport: vi.fn(),
     getOwnerWallet: vi.fn(),
     getActiveSessions: vi.fn(),
     getVehicles: vi.fn(),
@@ -115,6 +117,18 @@ vi.mock('@/features/wallet/services/walletService', () => ({
   },
 }));
 
+vi.mock('@/features/users/services/userService', () => ({
+  USER_PAGE_SIZE: 10,
+  USER_SORT: 'userId,ASC',
+  userService: {
+    list: vi.fn(),
+    getById: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    changeStatus: vi.fn(),
+  },
+}));
+
 const mockedAuthService = vi.mocked(authService);
 const mockedDashboardService = vi.mocked(dashboardService);
 const mockedVehicleService = vi.mocked(vehicleService);
@@ -122,6 +136,7 @@ const mockedParkingLotService = vi.mocked(parkingLotService);
 const mockedSessionService = vi.mocked(sessionService);
 const mockedPaymentService = vi.mocked(paymentService);
 const mockedWalletService = vi.mocked(walletService);
+const mockedUserService = vi.mocked(userService);
 
 function makeUser(role: AuthUser['role']): AuthUser {
   return {
@@ -283,6 +298,17 @@ const ownerOption = {
   status: 'ACTIVE' as const,
 };
 
+const managedUser = {
+  userId: 7,
+  fullName: 'Managed User',
+  email: 'managed@example.com',
+  phone: null,
+  role: 'ATTENDANT' as const,
+  status: 'ACTIVE' as const,
+  createdAt: '2026-11-29T08:00:00Z',
+  updatedAt: '2026-11-29T08:00:00Z',
+};
+
 function listResult<T>(items: T[]) {
   return { items, total: items.length, page: 0, pageSize: 10 };
 }
@@ -315,6 +341,10 @@ beforeEach(() => {
   mockedDashboardService.getRevenueReport.mockResolvedValue(revenueReport);
   mockedDashboardService.getOccupancyReport.mockResolvedValue(occupancyReport);
   mockedDashboardService.getPaymentReport.mockResolvedValue(paymentReport);
+  mockedDashboardService.getSessionReport.mockResolvedValue({
+    totalSessions: 1,
+    sessions: [session],
+  });
   mockedDashboardService.getOwnerWallet.mockResolvedValue(wallet);
   mockedDashboardService.getActiveSessions.mockResolvedValue(listResult([session]));
   mockedDashboardService.getVehicles.mockResolvedValue(listResult([vehicle]));
@@ -337,6 +367,8 @@ beforeEach(() => {
   mockedPaymentService.getById.mockResolvedValue(payment);
   mockedWalletService.getWallet.mockResolvedValue(wallet);
   mockedWalletService.getTransactions.mockResolvedValue(listResult([walletTransaction]));
+  mockedUserService.list.mockResolvedValue(listResult([managedUser]));
+  mockedUserService.getById.mockResolvedValue(managedUser);
 });
 
 describe('App', () => {
@@ -569,5 +601,44 @@ describe('App', () => {
 
     expect(await findHeading(/parking overview/i)).toBeInTheDocument();
     expect(mockedWalletService.getWallet).not.toHaveBeenCalled();
+  });
+
+  it('allows an admin to open user management', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(adminUser);
+
+    renderAt('/users');
+
+    expect(await findHeading(/^users$/i)).toBeInTheDocument();
+    expect(await screen.findByText('Managed User')).toBeInTheDocument();
+    expect(mockedUserService.list).toHaveBeenCalled();
+  });
+
+  it('redirects an attendant away from user management', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/users');
+
+    expect(await findHeading(/attendant dashboard/i)).toBeInTheDocument();
+  });
+
+  it('allows staff to open reports', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/reports');
+
+    expect(await findHeading(/^reports$/i)).toBeInTheDocument();
+    expect(mockedDashboardService.getRevenueReport).toHaveBeenCalled();
+  });
+
+  it('redirects an owner away from reports', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/reports');
+
+    expect(await findHeading(/my dashboard/i)).toBeInTheDocument();
   });
 }, 15000);

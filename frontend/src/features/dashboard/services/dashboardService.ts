@@ -4,13 +4,16 @@ import type {
   DashboardSummaryResponse,
   OccupancyReportResponse,
   ParkingSessionResponse,
+  ParkingSessionStatus,
   PaymentMethod,
   PaymentReportResponse,
   PaymentResponse,
   PaymentStatus,
   RevenueGroupBy,
   RevenueReportResponse,
+  SessionReportResponse,
   VehicleResponse,
+  VehicleType,
   WalletResponse,
   WalletTransactionResponse,
 } from '../types';
@@ -35,6 +38,15 @@ export interface PaymentReportParams {
   lotId?: number;
   method?: PaymentMethod;
   status?: PaymentStatus;
+}
+
+export interface SessionReportParams {
+  from?: string;
+  to?: string;
+  lotId?: number;
+  status?: ParkingSessionStatus;
+  vehicleId?: number;
+  vehicleType?: VehicleType;
 }
 
 export interface ListResult<T> extends PaginationMeta {
@@ -63,6 +75,11 @@ export const dashboardService = {
 
   async getPaymentReport(params: PaymentReportParams = {}): Promise<PaymentReportResponse> {
     const response = await apiClient.get<PaymentReportResponse>('/reports/payments', { params });
+    return response.data;
+  },
+
+  async getSessionReport(params: SessionReportParams = {}): Promise<SessionReportResponse> {
+    const response = await apiClient.get<SessionReportResponse>('/reports/sessions', { params });
     return response.data;
   },
 
