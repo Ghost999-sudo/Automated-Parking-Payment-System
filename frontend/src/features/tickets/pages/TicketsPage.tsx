@@ -242,8 +242,8 @@ export function TicketsPage() {
                     </Badge>
                   </dd>
                 </div>
-                <Detail label="Registration" value={validationResult.plateNumber} />
-                <Detail label="Parking facility" value={validationResult.lotName} />
+                <Detail label="Registration" value={validationResult.plateNumber ?? '—'} />
+                <Detail label="Parking facility" value={validationResult.lotName ?? '—'} />
                 <Detail label="Entry time" value={formatDateTime(validationResult.entryTime)} />
               </dl>
               <p className="rounded-control bg-surface-muted px-3 py-2 text-xs text-slate-600">

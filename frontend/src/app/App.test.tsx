@@ -82,6 +82,26 @@ vi.mock('@/features/tickets/services/ticketService', () => ({
   },
 }));
 
+vi.mock('@/features/checkout/services/checkoutService', () => ({
+  checkoutService: {
+    getSession: vi.fn(),
+    estimate: vi.fn(),
+    quote: vi.fn(),
+    complete: vi.fn(),
+    getOutstanding: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/payments/services/paymentService', () => ({
+  paymentService: {
+    initiateMpesa: vi.fn(),
+    payWithWallet: vi.fn(),
+    recordCash: vi.fn(),
+    getById: vi.fn(),
+    listBySession: vi.fn(),
+  },
+}));
+
 const mockedAuthService = vi.mocked(authService);
 const mockedDashboardService = vi.mocked(dashboardService);
 const mockedVehicleService = vi.mocked(vehicleService);
@@ -454,5 +474,25 @@ describe('App', () => {
 
     expect(await findHeading(/^tickets$/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /validate ticket/i })).toBeInTheDocument();
+  });
+
+  it('redirects an owner away from checkout', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/checkout');
+
+    expect(await findHeading(/my dashboard/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /complete session/i })).not.toBeInTheDocument();
+  });
+
+  it('allows an attendant to open checkout', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/checkout');
+
+    expect(await findHeading(/^checkout$/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /find ticket/i })).toBeInTheDocument();
   });
 }, 15000);

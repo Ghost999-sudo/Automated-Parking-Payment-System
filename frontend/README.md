@@ -65,6 +65,21 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 - New-vehicle registration from operations returns to the selected check-in flow using backend-created vehicle data.
 - Only backend fields are shown: no ticket status, human-readable ticket reference or QR expiry is invented where the backend does not expose one.
 
+### Phase 7 — checkout, fee estimation and payment processing
+
+- Staff-only `/checkout` flow: validate a backend QR ticket or enter a session ID, then load the session through `GET /sessions/{id}`.
+- Read-only quote preview from `GET /sessions/{id}/estimate`; the actual checkout uses the mutating staff `POST /sessions/{id}/checkout-quote`, which writes the fee and moves the session to `AWAITING_PAYMENT`.
+- Fee breakdown uses the backend `CheckoutQuoteResponse` fields only: quoted time, entry time, duration, grace period, billable duration/units, increment, hourly rate, quoted fee and currency.
+- Outstanding, quoted and paid amounts come from the staff `GET /reports/payments` outstanding record, not from frontend calculation.
+- Staff payment methods are limited to the backend-supported `CASH` and `MPESA` flows; `WALLET` is owner-only and is not offered in staff checkout.
+- Cash is recorded through `POST /payments/cash` and shown only after the backend returns `SUCCESS`.
+- M-Pesa uses `POST /payments/mpesa` with a short `Idempotency-Key`; initiation is shown as `PENDING` and never as successful.
+- M-Pesa status polling uses `GET /payments/{id}` only while the backend status is non-terminal, and stops on `SUCCESS`, `FAILED` or `REVERSED`.
+- Failed M-Pesa attempts receive a new idempotency key on retry; the browser never calls the backend callback endpoint or handles its secret.
+- Session completion uses staff-only `POST /sessions/{id}/complete`, with the backend enforcing successful payment coverage.
+- Backend error codes for invalid tickets/status, missing payment, amount conflicts, idempotency conflicts and provider failures are mapped to clear operator guidance.
+- Owner-only wallet payment, payment history pages and wallet navigation remain Phase 8; no refund, reversal or session-cancel action is invented.
+
 Later feature pages and operational workflows remain deferred. Role checks in the navigation and routes are UX-only; the backend remains authoritative.
 
 ## Setup
@@ -106,11 +121,11 @@ The backend must be running separately with its required database and JWT enviro
 
 ## Verification
 
-Phase 6 frontend verification:
+Phase 6 and Phase 7 frontend verification:
 
 - `npm run typecheck`, `npm run lint` and `npm run format:check` pass.
-- `npm test -- --reporter=verbose` passes: 23 test files, 92 tests.
-- `npm run build` passes. The existing Vite chunk-size warning remains (main JavaScript chunk 938.96 kB / 280.22 kB gzip).
+- `npm test -- --reporter=verbose` passes: 27 test files, 118 tests.
+- `npm run build` passes. The existing Vite chunk-size warning remains (main JavaScript chunk 958.50 kB / 285.47 kB gzip).
 - `npm audit --audit-level=moderate` reports 0 vulnerabilities.
 - `git diff --check` passes (line-ending warnings only) and `git status --short -- backend` is empty.
 

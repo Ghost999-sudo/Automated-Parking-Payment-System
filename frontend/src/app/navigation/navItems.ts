@@ -88,6 +88,15 @@ export const navItems: NavItem[] = [
     available: true,
   },
   {
+    id: 'checkout',
+    label: 'Checkout',
+    path: '/checkout',
+    roles: staffRoles,
+    icon: CreditCard,
+    group: 'Operations',
+    available: true,
+  },
+  {
     id: 'parking-lots',
     label: 'Parking Lots',
     path: '/parking-lots',

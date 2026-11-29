@@ -1,6 +1,7 @@
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
 import { RoleLandingRedirect } from '@/features/auth/components/RoleLandingRedirect';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { CheckoutPage } from '@/features/checkout/pages/CheckoutPage';
 import { OwnerDashboardPage } from '@/features/dashboard/pages/OwnerDashboardPage';
 import { StaffDashboardPage } from '@/features/dashboard/pages/StaffDashboardPage';
 import { ParkingLotDetailPage } from '@/features/parking-lots/pages/ParkingLotDetailPage';
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/parking-lots/:id" element={<ParkingLotDetailPage />} />
             <Route path="/operations" element={<ParkingOperationsPage />} />
             <Route path="/tickets" element={<TicketsPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>

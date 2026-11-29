@@ -10,8 +10,8 @@ export interface TicketValidationResponse {
   valid: boolean;
   sessionId: number;
   sessionStatus: ParkingSessionStatus;
-  plateNumber: string;
-  lotName: string;
+  plateNumber: string | null;
+  lotName: string | null;
   entryTime: string;
 }
 
