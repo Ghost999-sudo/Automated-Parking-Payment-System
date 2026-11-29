@@ -77,8 +77,7 @@ export const navItems: NavItem[] = [
     roles: allRoles,
     icon: ClipboardList,
     group: 'Operations',
-    available: false,
-    phase: 'Phase 5',
+    available: true,
   },
   {
     id: 'tickets',
@@ -97,8 +96,7 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: Building2,
     group: 'Management',
-    available: false,
-    phase: 'Phase 5',
+    available: true,
   },
   {
     id: 'pricing',

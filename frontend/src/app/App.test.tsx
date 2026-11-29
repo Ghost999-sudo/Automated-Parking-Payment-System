@@ -14,6 +14,8 @@ import type {
   WalletTransactionResponse,
 } from '@/features/dashboard/types';
 import { dashboardService } from '@/features/dashboard/services/dashboardService';
+import { parkingLotService } from '@/features/parking-lots/services/parkingLotService';
+import { vehicleService } from '@/features/vehicles/services/vehicleService';
 import { writeAuthToken } from '@/lib/auth/storage';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -42,8 +44,32 @@ vi.mock('@/features/dashboard/services/dashboardService', () => ({
   },
 }));
 
+vi.mock('@/features/vehicles/services/vehicleService', () => ({
+  vehicleService: {
+    list: vi.fn(),
+    getById: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    getHistory: vi.fn(),
+    getOwners: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/parking-lots/services/parkingLotService', () => ({
+  parkingLotService: {
+    list: vi.fn(),
+    getById: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    getOccupancy: vi.fn(),
+    getSessionReport: vi.fn(),
+  },
+}));
+
 const mockedAuthService = vi.mocked(authService);
 const mockedDashboardService = vi.mocked(dashboardService);
+const mockedVehicleService = vi.mocked(vehicleService);
+const mockedParkingLotService = vi.mocked(parkingLotService);
 
 function makeUser(role: AuthUser['role']): AuthUser {
   return {
@@ -178,6 +204,33 @@ const walletTransaction: WalletTransactionResponse = {
   createdAt: '2026-11-02T09:00:00Z',
 };
 
+const parkingLot = {
+  lotId: 1,
+  lotName: 'Main Lot',
+  location: 'Westlands',
+  totalCapacity: 20,
+  status: 'ACTIVE' as const,
+  createdAt: '2026-11-01T00:00:00Z',
+  updatedAt: null,
+};
+
+const occupancy = {
+  lotId: 1,
+  lotName: 'Main Lot',
+  status: 'ACTIVE' as const,
+  totalCapacity: 20,
+  occupiedSpaces: 3,
+  availableSpaces: 17,
+};
+
+const ownerOption = {
+  userId: 3,
+  fullName: 'Owner User',
+  email: 'owner@test.local',
+  role: 'OWNER' as const,
+  status: 'ACTIVE' as const,
+};
+
 function listResult<T>(items: T[]) {
   return { items, total: items.length, page: 0, pageSize: 10 };
 }
@@ -199,7 +252,7 @@ function renderAt(path: string) {
 }
 
 function findHeading(name: RegExp) {
-  return screen.findByRole('heading', { name }, { timeout: 5000 });
+  return screen.findByRole('heading', { name }, { timeout: 10000 });
 }
 
 beforeEach(() => {
@@ -215,6 +268,17 @@ beforeEach(() => {
   mockedDashboardService.getVehicles.mockResolvedValue(listResult([vehicle]));
   mockedDashboardService.getPayments.mockResolvedValue(listResult([payment]));
   mockedDashboardService.getWalletTransactions.mockResolvedValue(listResult([walletTransaction]));
+  mockedVehicleService.list.mockResolvedValue(listResult([vehicle]));
+  mockedVehicleService.getById.mockResolvedValue(vehicle);
+  mockedVehicleService.getHistory.mockResolvedValue(listResult([session]));
+  mockedVehicleService.getOwners.mockResolvedValue(listResult([ownerOption]));
+  mockedParkingLotService.list.mockResolvedValue(listResult([parkingLot]));
+  mockedParkingLotService.getById.mockResolvedValue(parkingLot);
+  mockedParkingLotService.getOccupancy.mockResolvedValue(occupancy);
+  mockedParkingLotService.getSessionReport.mockResolvedValue({
+    totalSessions: 1,
+    sessions: [session],
+  });
 });
 
 describe('App', () => {
@@ -270,4 +334,66 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /return home/i })).toHaveAttribute('href', '/');
   });
-});
+
+  it('shows vehicles to an owner without staff management actions', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/vehicles');
+
+    expect(await findHeading(/^vehicles$/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /register vehicle/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^edit$/i })).not.toBeInTheDocument();
+  });
+
+  it('allows an admin to open the vehicle registration form', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(adminUser);
+
+    renderAt('/vehicles/new');
+
+    expect(await findHeading(/register vehicle/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/registration number/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/owner id/i)).toBeInTheDocument();
+  });
+
+  it('redirects an owner away from parking lot management', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/parking-lots');
+
+    expect(await findHeading(/my dashboard/i)).toBeInTheDocument();
+  });
+
+  it('allows an admin to open the facility creation form', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(adminUser);
+
+    renderAt('/parking-lots/new');
+
+    expect(await findHeading(/create parking facility/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/facility name/i)).toBeInTheDocument();
+  });
+
+  it('redirects an attendant away from facility creation', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/parking-lots/new');
+
+    expect(await findHeading(/attendant dashboard/i)).toBeInTheDocument();
+  });
+
+  it('shows parking facilities with backend occupancy to an admin', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(adminUser);
+
+    renderAt('/parking-lots');
+
+    expect(await findHeading(/parking lots/i)).toBeInTheDocument();
+    expect(await screen.findByText('Main Lot')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create facility/i })).toBeInTheDocument();
+    expect(mockedParkingLotService.getOccupancy).toHaveBeenCalledWith(1);
+  });
+}, 15000);

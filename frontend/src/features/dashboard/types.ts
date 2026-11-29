@@ -44,12 +44,12 @@ export interface ParkingSessionResponse {
 
 export interface VehicleResponse {
   vehicleId: number;
-  ownerId: number;
+  ownerId: number | null;
   plateNumber: string;
   vehicleType: VehicleType;
   make: string | null;
   model: string | null;
-  createdAt: string;
+  createdAt: string | null;
   updatedAt: string | null;
 }
 

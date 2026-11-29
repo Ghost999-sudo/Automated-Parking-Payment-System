@@ -41,6 +41,18 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 - Per-section loading skeletons, empty states, backend error messages and refresh actions.
 - Owner-level aggregate statistics are intentionally omitted because the backend exposes no owner summary or cross-vehicle session-history endpoint.
 
+### Phase 5 — vehicle and parking lot management
+
+- Vehicle list with backend registration search, explicit current-page type filtering and role-scoped records.
+- Vehicle detail with backend parking history from `/vehicles/{id}/sessions`.
+- Staff-only vehicle create/edit forms using the exact `CreateVehicleRequest` and `UpdateVehicleRequest` fields.
+- Admin owner picker from `/users` with a manual owner-ID fallback; attendants cannot be given an owner-dropdown endpoint the backend does not permit.
+- Parking lot list and detail backed by `/parking-lots`, `/parking-lots/{id}` and `/parking-lots/{id}/occupancy`.
+- Admin-only facility create/edit and full-update status changes; activation and deactivation use `PUT`, not an invented status endpoint.
+- Facility activity from `/reports/sessions?lotId=...`.
+- Duplicate registration, invalid owner, validation-field and backend error messages surfaced in forms.
+- No delete actions are shown because the backend exposes no vehicle or facility delete endpoint.
+
 Later feature pages and operational workflows remain deferred. Role checks in the navigation and routes are UX-only; the backend remains authoritative.
 
 ## Setup

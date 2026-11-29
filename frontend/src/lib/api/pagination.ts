@@ -6,6 +6,10 @@ export interface PaginationMeta {
   pageSize: number;
 }
 
+export interface PagedResult<T> extends PaginationMeta {
+  items: T[];
+}
+
 function readHeader(headers: AxiosResponse['headers'], name: string): unknown {
   const headerContainer = headers as {
     get?: (headerName: string) => unknown;
@@ -29,4 +33,11 @@ export function readPaginationMeta(response: AxiosResponse<unknown>): Pagination
     page: readCount(response.headers, 'X-Page'),
     pageSize: readCount(response.headers, 'X-Page-Size'),
   };
+}
+
+export function toPagedResult<T>(
+  data: T[] | null | undefined,
+  response: AxiosResponse<unknown>,
+): PagedResult<T> {
+  return { items: data ?? [], ...readPaginationMeta(response) };
 }

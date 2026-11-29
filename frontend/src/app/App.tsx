@@ -3,6 +3,12 @@ import { RoleLandingRedirect } from '@/features/auth/components/RoleLandingRedir
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { OwnerDashboardPage } from '@/features/dashboard/pages/OwnerDashboardPage';
 import { StaffDashboardPage } from '@/features/dashboard/pages/StaffDashboardPage';
+import { ParkingLotDetailPage } from '@/features/parking-lots/pages/ParkingLotDetailPage';
+import { ParkingLotFormPage } from '@/features/parking-lots/pages/ParkingLotFormPage';
+import { ParkingLotsPage } from '@/features/parking-lots/pages/ParkingLotsPage';
+import { VehicleDetailPage } from '@/features/vehicles/pages/VehicleDetailPage';
+import { VehicleFormPage } from '@/features/vehicles/pages/VehicleFormPage';
+import { VehiclesPage } from '@/features/vehicles/pages/VehiclesPage';
 import { Route, Routes } from 'react-router-dom';
 import { AuthenticatedLayout } from './layout/AuthenticatedLayout';
 import { DesignSystemPage } from './pages/DesignSystemPage';
@@ -23,6 +29,23 @@ export default function App() {
 
           <Route element={<ProtectedRoute allowedRoles={['OWNER']} />}>
             <Route path="/my-dashboard" element={<OwnerDashboardPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'ATTENDANT', 'OWNER']} />}>
+            <Route path="/vehicles" element={<VehiclesPage />} />
+            <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'ATTENDANT']} />}>
+            <Route path="/vehicles/new" element={<VehicleFormPage mode="create" />} />
+            <Route path="/vehicles/:id/edit" element={<VehicleFormPage mode="edit" />} />
+            <Route path="/parking-lots" element={<ParkingLotsPage />} />
+            <Route path="/parking-lots/:id" element={<ParkingLotDetailPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/parking-lots/new" element={<ParkingLotFormPage mode="create" />} />
+            <Route path="/parking-lots/:id/edit" element={<ParkingLotFormPage mode="edit" />} />
           </Route>
 
           {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystemPage />} />}
