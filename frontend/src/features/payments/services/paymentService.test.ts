@@ -77,6 +77,38 @@ describe('paymentService', () => {
     expect(adapter.mock.calls[0][0]).toMatchObject({ url: '/payments/9', method: 'get' });
   });
 
+  it('lists payment history with only backend-supported filters', async () => {
+    const headers = new AxiosHeaders();
+    headers.set('X-Total-Count', '2');
+    headers.set('X-Page', '1');
+    headers.set('X-Page-Size', '10');
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) =>
+      response(config, [], headers),
+    );
+    apiClient.defaults.adapter = adapter as never;
+
+    const result = await paymentService.list({
+      sessionId: 7,
+      status: 'PENDING',
+      page: 1,
+      size: 10,
+      sort: 'amount,DESC',
+    });
+
+    expect(adapter.mock.calls[0][0]).toMatchObject({
+      url: '/payments',
+      method: 'get',
+      params: {
+        sessionId: 7,
+        status: 'PENDING',
+        page: 1,
+        size: 10,
+        sort: 'amount,DESC',
+      },
+    });
+    expect(result).toEqual({ items: [], total: 2, page: 1, pageSize: 10 });
+  });
+
   it('lists payments with the supported session filter and pagination', async () => {
     const headers = new AxiosHeaders();
     headers.set('X-Total-Count', '3');

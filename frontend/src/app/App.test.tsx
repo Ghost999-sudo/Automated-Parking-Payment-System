@@ -15,8 +15,10 @@ import type {
 } from '@/features/dashboard/types';
 import { dashboardService } from '@/features/dashboard/services/dashboardService';
 import { parkingLotService } from '@/features/parking-lots/services/parkingLotService';
+import { paymentService } from '@/features/payments/services/paymentService';
 import { sessionService } from '@/features/sessions/services/sessionService';
 import { vehicleService } from '@/features/vehicles/services/vehicleService';
+import { walletService } from '@/features/wallet/services/walletService';
 import { writeAuthToken } from '@/lib/auth/storage';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -93,12 +95,23 @@ vi.mock('@/features/checkout/services/checkoutService', () => ({
 }));
 
 vi.mock('@/features/payments/services/paymentService', () => ({
+  PAYMENT_HISTORY_SORT: 'createdAt,DESC',
+  PAYMENT_PAGE_SIZE: 10,
   paymentService: {
     initiateMpesa: vi.fn(),
     payWithWallet: vi.fn(),
     recordCash: vi.fn(),
     getById: vi.fn(),
+    list: vi.fn(),
     listBySession: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/wallet/services/walletService', () => ({
+  walletService: {
+    getWallet: vi.fn(),
+    getTransactions: vi.fn(),
+    deposit: vi.fn(),
   },
 }));
 
@@ -107,6 +120,8 @@ const mockedDashboardService = vi.mocked(dashboardService);
 const mockedVehicleService = vi.mocked(vehicleService);
 const mockedParkingLotService = vi.mocked(parkingLotService);
 const mockedSessionService = vi.mocked(sessionService);
+const mockedPaymentService = vi.mocked(paymentService);
+const mockedWalletService = vi.mocked(walletService);
 
 function makeUser(role: AuthUser['role']): AuthUser {
   return {
@@ -318,6 +333,10 @@ beforeEach(() => {
   });
   mockedSessionService.listActive.mockResolvedValue(listResult([session]));
   mockedSessionService.getById.mockResolvedValue(session);
+  mockedPaymentService.list.mockResolvedValue(listResult([payment]));
+  mockedPaymentService.getById.mockResolvedValue(payment);
+  mockedWalletService.getWallet.mockResolvedValue(wallet);
+  mockedWalletService.getTransactions.mockResolvedValue(listResult([walletTransaction]));
 });
 
 describe('App', () => {
@@ -494,5 +513,61 @@ describe('App', () => {
 
     expect(await findHeading(/^checkout$/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /find ticket/i })).toBeInTheDocument();
+  });
+
+  it('shows an owner their scoped payment history without staff report filters', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/payments');
+
+    expect(await findHeading(/^payments$/i)).toBeInTheDocument();
+    expect(await screen.findByText('RCP-1')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: /staff payment report filters/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows an attendant to view payment details', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/payments/1');
+
+    expect(await findHeading(/payment RCP-1/i)).toBeInTheDocument();
+    expect(mockedPaymentService.getById).toHaveBeenCalledWith(1);
+  });
+
+  it('shows staff payment report filters to an attendant', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/payments');
+
+    expect(
+      await screen.findByRole('heading', { name: /staff payment report filters/i }),
+    ).toBeInTheDocument();
+    expect(mockedDashboardService.getPaymentReport).toHaveBeenCalled();
+  });
+
+  it('allows an owner to open the wallet and redirects staff away', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/wallet');
+
+    expect(await findHeading(/^my wallet$/i)).toBeInTheDocument();
+    expect(await screen.findByText(/wallet #1/i)).toBeInTheDocument();
+    expect(mockedWalletService.getWallet).toHaveBeenCalled();
+  });
+
+  it('redirects an admin away from the owner wallet', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(adminUser);
+
+    renderAt('/wallet');
+
+    expect(await findHeading(/parking overview/i)).toBeInTheDocument();
+    expect(mockedWalletService.getWallet).not.toHaveBeenCalled();
   });
 }, 15000);

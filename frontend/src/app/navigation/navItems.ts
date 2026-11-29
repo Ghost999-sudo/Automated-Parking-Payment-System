@@ -132,8 +132,7 @@ export const navItems: NavItem[] = [
     roles: allRoles,
     icon: CreditCard,
     group: 'Financial',
-    available: false,
-    phase: 'Phase 8',
+    available: true,
   },
   {
     id: 'wallet',
@@ -142,8 +141,7 @@ export const navItems: NavItem[] = [
     roles: ['OWNER'],
     icon: Wallet,
     group: 'Personal',
-    available: false,
-    phase: 'Phase 8',
+    available: true,
   },
   {
     id: 'reports',

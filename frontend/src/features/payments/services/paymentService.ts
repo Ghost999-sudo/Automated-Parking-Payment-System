@@ -1,13 +1,34 @@
-import type { PaymentResponse } from '@/features/dashboard/types';
+import type { PaymentResponse, PaymentStatus } from '@/features/dashboard/types';
 import { apiClient } from '@/lib/api/client';
 import { toPagedResult, type PagedResult } from '@/lib/api/pagination';
 import type { InitiatePaymentRequest, RecordCashPaymentRequest } from '../types';
 
 export interface PaymentListParams {
-  sessionId: number;
+  sessionId?: number;
+  status?: PaymentStatus;
   page?: number;
   size?: number;
   sort?: string;
+}
+
+export interface SessionPaymentListParams extends PaymentListParams {
+  sessionId: number;
+}
+
+export const PAYMENT_PAGE_SIZE = 10;
+export const PAYMENT_HISTORY_SORT = 'createdAt,DESC';
+
+async function listPayments(params: PaymentListParams = {}): Promise<PagedResult<PaymentResponse>> {
+  const response = await apiClient.get<PaymentResponse[]>('/payments', {
+    params: {
+      ...(params.sessionId !== undefined ? { sessionId: params.sessionId } : {}),
+      ...(params.status !== undefined ? { status: params.status } : {}),
+      page: params.page ?? 0,
+      size: params.size ?? PAYMENT_PAGE_SIZE,
+      sort: params.sort ?? PAYMENT_HISTORY_SORT,
+    },
+  });
+  return toPagedResult(response.data, response);
 }
 
 export const paymentService = {
@@ -36,15 +57,9 @@ export const paymentService = {
     return response.data;
   },
 
-  async listBySession(params: PaymentListParams): Promise<PagedResult<PaymentResponse>> {
-    const response = await apiClient.get<PaymentResponse[]>('/payments', {
-      params: {
-        sessionId: params.sessionId,
-        page: params.page ?? 0,
-        size: params.size ?? 200,
-        sort: params.sort ?? 'createdAt,DESC',
-      },
-    });
-    return toPagedResult(response.data, response);
+  list: listPayments,
+
+  async listBySession(params: SessionPaymentListParams): Promise<PagedResult<PaymentResponse>> {
+    return listPayments({ ...params, size: params.size ?? 200 });
   },
 };

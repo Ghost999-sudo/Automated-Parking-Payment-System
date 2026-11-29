@@ -78,7 +78,19 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 - Failed M-Pesa attempts receive a new idempotency key on retry; the browser never calls the backend callback endpoint or handles its secret.
 - Session completion uses staff-only `POST /sessions/{id}/complete`, with the backend enforcing successful payment coverage.
 - Backend error codes for invalid tickets/status, missing payment, amount conflicts, idempotency conflicts and provider failures are mapped to clear operator guidance.
-- Owner-only wallet payment, payment history pages and wallet navigation remain Phase 8; no refund, reversal or session-cancel action is invented.
+- Owner-only wallet payment, payment history pages and wallet navigation are implemented in Phase 8; no refund, reversal or session-cancel action is invented.
+
+### Phase 8 — wallet and payment history
+
+- Owner-only `/wallet` page reads the backend wallet with `GET /wallet` and ledger with `GET /wallet/transactions`; balance changes are shown only after a backend refresh confirms them.
+- Deposit initiation posts the exact `DepositRequest` to `POST /wallet/deposit`. The provider response code is labeled as an initiation acknowledgement, not a deposit status.
+- There is no deposit-status endpoint, deposit polling route or checkout-request-to-ledger correlation field in the backend, so the page offers an explicit backend refresh after the user completes the STK prompt.
+- Owner wallet payment uses `POST /payments/wallet` only for the owner's sessions already placed in `AWAITING_PAYMENT` by staff; failed and already-paid attempts show backend error guidance.
+- Refunds are displayed defensively only if a backend transaction row contains `REFUND`; no refund, reversal or cancellation action is invented.
+- Role-scoped `/payments` history uses only the backend-supported `sessionId`, `status`, `page`, `size` and `sort` filters. Reference search, method/date filters and owner access to staff reports are not presented.
+- `/payments/:id` displays the real backend `PaymentResponse`, with pending statuses remaining pending and polling stopping at terminal backend states.
+- Staff-only method/date/lot/status filtering uses the existing `GET /reports/payments` endpoint and clearly labels its totals, payment rows and outstanding sessions.
+- Attendants have the same backend payment read/report access as admins; owners see only payments scoped to their vehicles. Staff cannot access wallet routes or wallet deposits.
 
 Later feature pages and operational workflows remain deferred. Role checks in the navigation and routes are UX-only; the backend remains authoritative.
 
@@ -121,11 +133,11 @@ The backend must be running separately with its required database and JWT enviro
 
 ## Verification
 
-Phase 6 and Phase 7 frontend verification:
+Phase 6, Phase 7 and Phase 8 frontend verification:
 
 - `npm run typecheck`, `npm run lint` and `npm run format:check` pass.
-- `npm test -- --reporter=verbose` passes: 27 test files, 118 tests.
-- `npm run build` passes. The existing Vite chunk-size warning remains (main JavaScript chunk 958.50 kB / 285.47 kB gzip).
+- `npm test -- --reporter=verbose` passes: 30 test files, 145 tests.
+- `npm run build` passes. The existing Vite chunk-size warning remains (main JavaScript chunk 976.93 kB / 289.94 kB gzip).
 - `npm audit --audit-level=moderate` reports 0 vulnerabilities.
 - `git diff --check` passes (line-ending warnings only) and `git status --short -- backend` is empty.
 

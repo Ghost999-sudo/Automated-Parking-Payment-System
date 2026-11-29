@@ -7,8 +7,11 @@ import { StaffDashboardPage } from '@/features/dashboard/pages/StaffDashboardPag
 import { ParkingLotDetailPage } from '@/features/parking-lots/pages/ParkingLotDetailPage';
 import { ParkingLotFormPage } from '@/features/parking-lots/pages/ParkingLotFormPage';
 import { ParkingLotsPage } from '@/features/parking-lots/pages/ParkingLotsPage';
+import { PaymentDetailPage } from '@/features/payments/pages/PaymentDetailPage';
+import { PaymentsPage } from '@/features/payments/pages/PaymentsPage';
 import { ParkingOperationsPage } from '@/features/sessions/pages/ParkingOperationsPage';
 import { TicketsPage } from '@/features/tickets/pages/TicketsPage';
+import { WalletPage } from '@/features/wallet/pages/WalletPage';
 import { VehicleDetailPage } from '@/features/vehicles/pages/VehicleDetailPage';
 import { VehicleFormPage } from '@/features/vehicles/pages/VehicleFormPage';
 import { VehiclesPage } from '@/features/vehicles/pages/VehiclesPage';
@@ -32,11 +35,14 @@ export default function App() {
 
           <Route element={<ProtectedRoute allowedRoles={['OWNER']} />}>
             <Route path="/my-dashboard" element={<OwnerDashboardPage />} />
+            <Route path="/wallet" element={<WalletPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'ATTENDANT', 'OWNER']} />}>
             <Route path="/vehicles" element={<VehiclesPage />} />
             <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
+            <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/payments/:id" element={<PaymentDetailPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'ATTENDANT']} />}>
