@@ -31,7 +31,17 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 - Automatic redirect to login for unauthenticated or expired sessions.
 - Clear feedback for invalid credentials, inactive accounts, rate limiting and forbidden actions.
 
-Dashboards, feature pages and operational workflows are intentionally deferred to later phases. Role checks in the navigation are UX-only; the backend remains authoritative.
+### Phase 4 — dashboards and parking overview
+
+- Role-specific landing routes: `/dashboard` for `ADMIN` and `ATTENDANT`, `/my-dashboard` for `OWNER`.
+- Staff dashboard backed by `/dashboard/summary`, `/reports/revenue`, `/reports/occupancy` and `/reports/payments`.
+- Owner dashboard backed by `/wallet`, `/sessions/active`, `/vehicles`, `/payments` and `/wallet/transactions`.
+- KPI cards, revenue and occupancy charts, outstanding-payment and recent-activity tables.
+- Date and grouping filters sent only to the report endpoints that support them.
+- Per-section loading skeletons, empty states, backend error messages and refresh actions.
+- Owner-level aggregate statistics are intentionally omitted because the backend exposes no owner summary or cross-vehicle session-history endpoint.
+
+Later feature pages and operational workflows remain deferred. Role checks in the navigation and routes are UX-only; the backend remains authoritative.
 
 ## Setup
 

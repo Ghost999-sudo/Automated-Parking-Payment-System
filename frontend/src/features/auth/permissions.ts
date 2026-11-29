@@ -4,7 +4,8 @@ export function getLandingPath(role: UserRole): string {
   switch (role) {
     case 'ADMIN':
     case 'ATTENDANT':
+      return '/dashboard';
     case 'OWNER':
-      return '/';
+      return '/my-dashboard';
   }
 }

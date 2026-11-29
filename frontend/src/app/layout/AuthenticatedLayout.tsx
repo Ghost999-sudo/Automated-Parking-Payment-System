@@ -14,7 +14,7 @@ export function AuthenticatedLayout() {
   const currentItem = navItems.find((item) => item.path === pathname && item.available);
   const breadcrumbs =
     currentItem && currentItem.path !== '/'
-      ? [{ label: 'Foundation', to: '/' }, { label: currentItem.label }]
+      ? [{ label: 'Home', to: '/' }, { label: currentItem.label }]
       : undefined;
 
   return (

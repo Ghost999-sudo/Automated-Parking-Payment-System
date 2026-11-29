@@ -35,7 +35,7 @@ describe('AppShell', () => {
     renderShell(admin);
 
     const navigation = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(navigation).getByRole('link', { name: /foundation/i })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: /dashboard/i })).toBeInTheDocument();
     expect(within(navigation).getByText('Users')).toBeInTheDocument();
     expect(within(navigation).queryByText('My Wallet')).not.toBeInTheDocument();
     expect(within(navigation).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
@@ -45,6 +45,7 @@ describe('AppShell', () => {
     renderShell(owner);
 
     const navigation = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(navigation).getByRole('link', { name: /my dashboard/i })).toBeInTheDocument();
     expect(within(navigation).getByText('My Wallet')).toBeInTheDocument();
     expect(within(navigation).queryByText('Users')).not.toBeInTheDocument();
     expect(within(navigation).queryByText('Tickets')).not.toBeInTheDocument();

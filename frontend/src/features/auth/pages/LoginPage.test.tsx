@@ -35,7 +35,7 @@ function renderLogin() {
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<p>Authenticated home</p>} />
+          <Route path="/dashboard" element={<p>Authenticated home</p>} />
         </Routes>
       </MemoryRouter>
     </AuthProvider>,

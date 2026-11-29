@@ -38,7 +38,8 @@ function renderProtectedRoute() {
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
             <Route path="/restricted" element={<p>Restricted content</p>} />
           </Route>
-          <Route path="/" element={<p>Landing page</p>} />
+          <Route path="/my-dashboard" element={<p>Landing page</p>} />
+          <Route path="/dashboard" element={<p>Landing page</p>} />
           <Route path="/login" element={<p>Login page</p>} />
         </Routes>
       </MemoryRouter>

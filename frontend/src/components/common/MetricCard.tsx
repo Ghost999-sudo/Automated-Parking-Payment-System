@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
-export type MetricTone = 'neutral' | 'success' | 'warning' | 'danger';
+export type MetricTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 export interface MetricCardProps {
   label: string;
@@ -13,6 +13,7 @@ export interface MetricCardProps {
 
 const toneStyles: Record<MetricTone, string> = {
   neutral: 'bg-brand-50 text-brand-700',
+  info: 'bg-info-50 text-info-700',
   success: 'bg-success-50 text-success-700',
   warning: 'bg-warning-50 text-warning-700',
   danger: 'bg-danger-50 text-danger-700',
