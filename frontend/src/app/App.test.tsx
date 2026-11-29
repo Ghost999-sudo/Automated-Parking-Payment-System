@@ -15,6 +15,7 @@ import type {
 } from '@/features/dashboard/types';
 import { dashboardService } from '@/features/dashboard/services/dashboardService';
 import { parkingLotService } from '@/features/parking-lots/services/parkingLotService';
+import { sessionService } from '@/features/sessions/services/sessionService';
 import { vehicleService } from '@/features/vehicles/services/vehicleService';
 import { writeAuthToken } from '@/lib/auth/storage';
 import { render, screen } from '@testing-library/react';
@@ -66,10 +67,26 @@ vi.mock('@/features/parking-lots/services/parkingLotService', () => ({
   },
 }));
 
+vi.mock('@/features/sessions/services/sessionService', () => ({
+  sessionService: {
+    listActive: vi.fn(),
+    getById: vi.fn(),
+    checkIn: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/tickets/services/ticketService', () => ({
+  ticketService: {
+    generate: vi.fn(),
+    validate: vi.fn(),
+  },
+}));
+
 const mockedAuthService = vi.mocked(authService);
 const mockedDashboardService = vi.mocked(dashboardService);
 const mockedVehicleService = vi.mocked(vehicleService);
 const mockedParkingLotService = vi.mocked(parkingLotService);
+const mockedSessionService = vi.mocked(sessionService);
 
 function makeUser(role: AuthUser['role']): AuthUser {
   return {
@@ -279,6 +296,8 @@ beforeEach(() => {
     totalSessions: 1,
     sessions: [session],
   });
+  mockedSessionService.listActive.mockResolvedValue(listResult([session]));
+  mockedSessionService.getById.mockResolvedValue(session);
 });
 
 describe('App', () => {
@@ -395,5 +414,45 @@ describe('App', () => {
     expect(await screen.findByText('Main Lot')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create facility/i })).toBeInTheDocument();
     expect(mockedParkingLotService.getOccupancy).toHaveBeenCalledWith(1);
+  });
+
+  it('redirects an owner away from parking operations', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/operations');
+
+    expect(await findHeading(/my dashboard/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /check in vehicle/i })).not.toBeInTheDocument();
+  });
+
+  it('allows an attendant to open parking operations', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/operations');
+
+    expect(await findHeading(/^parking operations$/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /check in vehicle/i })).toBeInTheDocument();
+    expect(mockedSessionService.listActive).toHaveBeenCalled();
+  });
+
+  it('redirects an owner away from ticket handling', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(ownerUser);
+
+    renderAt('/tickets');
+
+    expect(await findHeading(/my dashboard/i)).toBeInTheDocument();
+  });
+
+  it('allows an attendant to open the tickets page', async () => {
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(makeUser('ATTENDANT'));
+
+    renderAt('/tickets');
+
+    expect(await findHeading(/^tickets$/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /validate ticket/i })).toBeInTheDocument();
   });
 }, 15000);

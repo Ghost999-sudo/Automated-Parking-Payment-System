@@ -70,3 +70,10 @@
     scrollbar-width: thin;
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+}

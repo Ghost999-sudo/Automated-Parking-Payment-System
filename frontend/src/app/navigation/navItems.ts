@@ -67,8 +67,7 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: Car,
     group: 'Operations',
-    available: false,
-    phase: 'Phase 6',
+    available: true,
   },
   {
     id: 'vehicles',
@@ -86,8 +85,7 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: Ticket,
     group: 'Operations',
-    available: false,
-    phase: 'Phase 6',
+    available: true,
   },
   {
     id: 'parking-lots',

@@ -53,6 +53,18 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 - Duplicate registration, invalid owner, validation-field and backend error messages surfaced in forms.
 - No delete actions are shown because the backend exposes no vehicle or facility delete endpoint.
 
+### Phase 6 — parking operations, check-in and QR tickets
+
+- Staff-only `/operations` page with backend vehicle search and selection, active-facility selection, persisted vehicle-type confirmation and live occupancy display.
+- Check-in uses only the backend `CheckInRequest` fields (`vehicleId`, `lotId`); the backend creates the session, applies pricing and returns the QR ticket.
+- Backend error codes for duplicate sessions, full or inactive facilities, missing pricing and missing records are mapped to clear operator guidance.
+- Active session table backed by `/sessions/active` with backend pagination and refresh after successful check-in.
+- QR ticket display uses the backend-provided `qrCodeDataUri`; no token or QR code is generated locally. Ticket tokens are masked until explicitly revealed.
+- Print-friendly ticket layout using the browser print action; there is no invented PDF, download or ticket print endpoint.
+- Staff-only `/tickets` page uses `POST /tickets/generate` and `POST /tickets/validate` with the exact backend JSON bodies; tokens are never placed in URL paths.
+- New-vehicle registration from operations returns to the selected check-in flow using backend-created vehicle data.
+- Only backend fields are shown: no ticket status, human-readable ticket reference or QR expiry is invented where the backend does not expose one.
+
 Later feature pages and operational workflows remain deferred. Role checks in the navigation and routes are UX-only; the backend remains authoritative.
 
 ## Setup
@@ -91,3 +103,15 @@ Keeping `VITE_API_BASE_URL` same-origin avoids cross-origin restrictions on cust
 ## Backend
 
 The backend must be running separately with its required database and JWT environment variables. This frontend never connects to MariaDB directly.
+
+## Verification
+
+Phase 6 frontend verification:
+
+- `npm run typecheck`, `npm run lint` and `npm run format:check` pass.
+- `npm test -- --reporter=verbose` passes: 23 test files, 92 tests.
+- `npm run build` passes. The existing Vite chunk-size warning remains (main JavaScript chunk 938.96 kB / 280.22 kB gzip).
+- `npm audit --audit-level=moderate` reports 0 vulnerabilities.
+- `git diff --check` passes (line-ending warnings only) and `git status --short -- backend` is empty.
+
+An authenticated live browser smoke test still requires the backend database and JWT runtime to be configured in this environment.

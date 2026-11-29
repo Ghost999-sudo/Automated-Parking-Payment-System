@@ -6,6 +6,8 @@ import { StaffDashboardPage } from '@/features/dashboard/pages/StaffDashboardPag
 import { ParkingLotDetailPage } from '@/features/parking-lots/pages/ParkingLotDetailPage';
 import { ParkingLotFormPage } from '@/features/parking-lots/pages/ParkingLotFormPage';
 import { ParkingLotsPage } from '@/features/parking-lots/pages/ParkingLotsPage';
+import { ParkingOperationsPage } from '@/features/sessions/pages/ParkingOperationsPage';
+import { TicketsPage } from '@/features/tickets/pages/TicketsPage';
 import { VehicleDetailPage } from '@/features/vehicles/pages/VehicleDetailPage';
 import { VehicleFormPage } from '@/features/vehicles/pages/VehicleFormPage';
 import { VehiclesPage } from '@/features/vehicles/pages/VehiclesPage';
@@ -41,6 +43,8 @@ export default function App() {
             <Route path="/vehicles/:id/edit" element={<VehicleFormPage mode="edit" />} />
             <Route path="/parking-lots" element={<ParkingLotsPage />} />
             <Route path="/parking-lots/:id" element={<ParkingLotDetailPage />} />
+            <Route path="/operations" element={<ParkingOperationsPage />} />
+            <Route path="/tickets" element={<TicketsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>

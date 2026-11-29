@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/authContext';
 import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
 import { apiErrorFields, apiErrorMessage, isApiError } from '@/lib/api/errors';
 import { useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { VehicleForm } from '../components/VehicleForm';
 import { useVehicleActions } from '../hooks/useVehicleActions';
 import { useVehicleDetail } from '../hooks/useVehicleDetail';
@@ -21,8 +21,10 @@ export function VehicleFormPage({ mode }: VehicleFormPageProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const parsedId = Number(id);
   const vehicleId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+  const returnTo = searchParams.get('returnTo') === '/operations' ? '/operations' : null;
   const canListOwners = user?.role === 'ADMIN';
 
   const { owners, ownerOptions } = useVehicleOwners(canListOwners);
@@ -60,7 +62,18 @@ export function VehicleFormPage({ mode }: VehicleFormPageProps) {
   const handleSubmit = (values: VehicleMutationValues) => {
     if (mode === 'create') {
       actions.create.mutate(values, {
-        onSuccess: (created) => navigate(`/vehicles/${created.vehicleId}`),
+        onSuccess: (created) => {
+          if (returnTo) {
+            const params = new URLSearchParams({
+              registered: String(created.vehicleId),
+              plate: created.plateNumber,
+            });
+            navigate(`${returnTo}?${params.toString()}`);
+            return;
+          }
+
+          navigate(`/vehicles/${created.vehicleId}`);
+        },
       });
       return;
     }
@@ -99,7 +112,7 @@ export function VehicleFormPage({ mode }: VehicleFormPageProps) {
       serverMessage={serverMessage}
       fieldErrors={fieldErrors}
       onSubmit={handleSubmit}
-      onCancel={() => navigate('/vehicles')}
+      onCancel={() => navigate(returnTo ?? '/vehicles')}
     />
   );
 
