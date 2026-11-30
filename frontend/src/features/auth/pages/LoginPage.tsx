@@ -1,9 +1,8 @@
-import { Badge } from '@/components/common/Badge';
+import parkingFacilityImage from '@/assets/parking-facility.jpg';
 import { Button } from '@/components/common/Button';
-import { Card } from '@/components/common/Card';
 import { Input } from '@/components/common/Input';
 import { ApiRequestError } from '@/lib/api/client';
-import { Car, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { CarFront, CircleAlert, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate, type Location } from 'react-router-dom';
@@ -12,6 +11,7 @@ import { z } from 'zod';
 import { useAuth } from '../authContext';
 import { AuthLoadingScreen } from '../components/AuthLoadingScreen';
 import { getLandingPath } from '../permissions';
+import './LoginPage.css';
 
 const loginSchema = z.object({
   email: z.string().trim().min(1, 'Email address is required').email('Enter a valid email address'),
@@ -48,11 +48,13 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     defaultValues: { email: '', password: '' },
@@ -65,6 +67,9 @@ export function LoginPage() {
   if (status === 'authenticated' && user) {
     return <Navigate to={getLandingPath(user.role)} replace />;
   }
+
+  const emailField = register('email');
+  const passwordField = register('password');
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -104,107 +109,114 @@ export function LoginPage() {
   });
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="hidden flex-col justify-between bg-ink-950 px-10 py-12 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-control bg-brand-600 text-white">
-            <Car aria-hidden="true" className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold">Parking Ops</p>
-            <p className="text-xs text-slate-400">Management console</p>
-          </div>
-        </div>
+    <div className="login-page">
+      <section className="login-visual" aria-label="Parking facility">
+        <img
+          className="login-visual__image"
+          src={parkingFacilityImage}
+          alt="Well-lit parking garage with marked bays and parked vehicles"
+        />
+        <div className="login-visual__overlay" aria-hidden="true" />
 
-        <div className="max-w-lg">
-          <Badge tone="info" className="border border-white/10 bg-white/10 text-white">
-            Secure access
-          </Badge>
-          <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight">
-            Parking operations, under control.
-          </h1>
-          <p className="mt-4 text-sm leading-6 text-slate-300">
-            Sign in to manage vehicles, parking sessions, tickets and payments from one role-aware
-            console.
-          </p>
-
-          <ul className="mt-8 space-y-4 text-sm text-slate-200">
-            <li className="flex items-start gap-3">
-              <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
-              <span>Access is enforced by the server for every role.</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <LockKeyhole aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
-              <span>Your password is never stored in the browser.</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <Car aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
-              <span>One clear view of daily parking activity.</span>
-            </li>
-          </ul>
-        </div>
-
-        <p className="text-xs text-slate-500">
-          © {new Date().getFullYear()} Automated Parking System
-        </p>
-      </section>
-
-      <main className="flex items-center justify-center bg-surface-muted px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-brand-600 text-white">
-              <Car aria-hidden="true" className="h-5 w-5" />
+        <div className="login-visual__content">
+          <div className="login-brand">
+            <span className="login-brand__mark">
+              <CarFront aria-hidden="true" className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-ink-900">Parking Ops</p>
-              <p className="text-xs text-slate-500">Management console</p>
+              <p className="login-brand__name">Automated Parking System</p>
+              <p className="login-brand__descriptor">Parking Management Platform</p>
             </div>
           </div>
 
-          <Card>
-            <div className="mb-6">
-              <p className="text-eyebrow uppercase text-brand-700">Sign in</p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink-950">
-                Welcome back
-              </h2>
-              <p className="mt-2 text-sm text-slate-500">Use your parking system credentials.</p>
-            </div>
-
-            {formError && (
-              <div
-                role="alert"
-                className="mb-4 rounded-control border border-danger-600/30 bg-danger-50 px-4 py-3 text-sm text-danger-700"
-              >
-                {formError}
-              </div>
-            )}
-
-            <form onSubmit={onSubmit} className="space-y-4" noValidate>
-              <Input
-                label="Email address"
-                type="email"
-                autoComplete="username"
-                placeholder="you@example.com"
-                error={errors.email?.message}
-                {...register('email')}
-              />
-              <Input
-                label="Password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                error={errors.password?.message}
-                {...register('password')}
-              />
-              <Button type="submit" fullWidth loading={isSubmitting}>
-                Sign in
-              </Button>
-            </form>
-
-            <p className="mt-6 border-t border-border pt-4 text-xs leading-5 text-slate-500">
-              Access is assigned by your administrator. Contact support if you cannot sign in.
+          <div className="login-visual__copy">
+            <h1 className="login-visual__title">Parking operations, made simpler.</h1>
+            <p className="login-visual__description">
+              Manage vehicle entry, parking sessions, QR tickets and payments from one central
+              workspace.
             </p>
-          </Card>
+            <p className="login-visual__note">
+              One workspace for everyday parking facility operations.
+            </p>
+          </div>
+
+          <p className="login-visual__footer">
+            © {new Date().getFullYear()} Automated Parking System
+          </p>
+        </div>
+      </section>
+
+      <main className="login-panel">
+        <div className="login-form-card">
+          <header>
+            <p className="login-header__eyebrow">Sign in</p>
+            <h2 className="login-header__title">Welcome back</h2>
+            <p className="login-header__description">
+              Sign in to access your parking management workspace.
+            </p>
+          </header>
+
+          {formError && (
+            <div role="alert" className="login-alert">
+              <CircleAlert aria-hidden="true" className="h-4 w-4" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} className="login-form" noValidate>
+            <Input
+              label="Email address"
+              type="email"
+              autoComplete="username"
+              placeholder="you@example.com"
+              className="login-input"
+              error={errors.email?.message}
+              {...emailField}
+              onChange={(event) => {
+                emailField.onChange(event);
+                clearErrors('email');
+                setFormError(null);
+              }}
+            />
+
+            <Input
+              id="login-password"
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              className="login-input"
+              error={errors.password?.message}
+              {...passwordField}
+              onChange={(event) => {
+                passwordField.onChange(event);
+                clearErrors('password');
+                setFormError(null);
+              }}
+              trailingIcon={
+                <button
+                  type="button"
+                  className="login-password-toggle"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  aria-controls="login-password"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <Eye aria-hidden="true" className="h-4 w-4" />
+                  )}
+                </button>
+              }
+            />
+
+            <Button type="submit" fullWidth loading={isSubmitting} className="login-submit">
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </form>
+
+          <p className="login-footer">Need access? Contact your system administrator.</p>
         </div>
       </main>
     </div>

@@ -6,11 +6,23 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   hint?: string;
   error?: string;
   leadingIcon?: ReactNode;
+  trailingIcon?: ReactNode;
   hideLabel?: boolean;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, hint, error, leadingIcon, hideLabel = false, className, id, type = 'text', ...props },
+  {
+    label,
+    hint,
+    error,
+    leadingIcon,
+    trailingIcon,
+    hideLabel = false,
+    className,
+    id,
+    type = 'text',
+    ...props
+  },
   ref,
 ) {
   const generatedId = useId();
@@ -37,6 +49,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             {leadingIcon}
           </span>
         )}
+        {trailingIcon && (
+          <span className="absolute inset-y-0 right-0 flex items-center pr-2">{trailingIcon}</span>
+        )}
         <input
           ref={ref}
           id={inputId}
@@ -46,6 +61,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             'placeholder:text-slate-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20',
             'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-slate-500',
             leadingIcon ? 'pl-9' : null,
+            trailingIcon ? 'pr-11' : null,
             error && 'border-danger-600 focus:border-danger-600 focus:ring-danger-600/20',
             className,
           )}

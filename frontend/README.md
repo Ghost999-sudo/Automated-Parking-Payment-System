@@ -2,6 +2,16 @@
 
 React + TypeScript + Vite frontend for the Automated Parking Management and Payment System.
 
+## Login visual asset
+
+The split-screen sign-in page uses `src/assets/parking-facility.jpg`, a locally stored 1600 × 2400 copy of Pexels photo 9702346 by Matheus Bertelli, “Rows of modern cars parked in a well-lit indoor parking garage, showcasing diverse models.” Source: https://www.pexels.com/photo/cars-parked-on-parking-lot-9702346/. The photograph is used under the Pexels License (https://www.pexels.com/license/), which does not require attribution; the source is recorded here for provenance. No remote image request is made at runtime.
+
+Login screenshots captured from the running dev server with headless Chrome:
+
+- `screenshots/login-desktop.png` — 1440 × 900
+- `screenshots/login-tablet.png` — 834 × 1112
+- `screenshots/login-mobile.png` — 390 × 844
+
 ## Implemented phases
 
 ### Phase 1 — foundation
@@ -24,7 +34,7 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 
 ### Phase 3 — authentication and role-based access
 
-- Login page wired to `POST /api/v1/auth/login`.
+- Redesigned split-screen login page wired to `POST /api/v1/auth/login`, with locally stored parking-facility photography, a scoped forest-green accent, password visibility toggle, and validation that appears only after interaction.
 - Session restored from `GET /api/v1/auth/me` using the stored JWT.
 - Logout calls `POST /api/v1/auth/logout` and clears the local token.
 - Protected routes with backend-backed role checks for UX only.
@@ -179,12 +189,12 @@ The backend must be running separately with its required database and JWT enviro
 
 ## Verification
 
-Phase 10 final frontend verification:
+Login redesign verification (final):
 
-- `npm run typecheck`, `npm run lint` and `npm run format:check` pass.
-- `npm test -- --reporter=verbose` passes: 33 test files, 166 tests.
-- `npm run build` passes without the chunk-size warning. Initial JavaScript is 327.33 kB / 106.67 kB gzip; the Recharts-backed staff dashboard is split into a 414.95 kB / 118.47 kB gzip on-demand chunk.
-- `npm audit --audit-level=moderate` reports 0 vulnerabilities.
+- `npm run typecheck`, `npm run lint` and `npm run format:check` pass against the final files.
+- `npm test -- --reporter=verbose` passes: 33 test files, 170 tests. The login suite covers no initial validation or registration link, validation clearing, password visibility, backend and network errors, duplicate submission prevention, and successful role-based landing.
+- `npm run build` passes without the chunk-size warning. Initial JavaScript is 327.51 kB / 106.72 kB gzip; the lazy login chunk is 118.41 kB / 36.58 kB gzip, its scoped CSS is 5.15 kB / 1.66 kB gzip, and the local parking photograph is emitted as a 565.22 kB asset. The Recharts-backed staff dashboard remains a 414.95 kB / 118.47 kB gzip on-demand chunk.
+- Browser QA on `/login` found no console errors, confirmed the local image loaded, and captured the desktop, tablet and mobile screenshots listed above.
 - `git diff --check` passes (line-ending warnings only) and `git status --short -- backend` is empty.
 
-An authenticated live browser smoke test still requires the backend database and JWT runtime to be configured in this environment.
+An authenticated live browser smoke test still requires the backend database and JWT runtime to be configured in this environment; no mock login or fake data was used.
