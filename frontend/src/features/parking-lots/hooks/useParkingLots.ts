@@ -19,7 +19,7 @@ export function useParkingLots() {
     placeholderData: keepPreviousData,
   });
 
-  const lots = list.data?.items ?? [];
+  const lots = useMemo(() => list.data?.items ?? [], [list.data?.items]);
 
   const occupancy = useQueries({
     queries: lots.map((lot) => ({
@@ -36,6 +36,14 @@ export function useParkingLots() {
     return result;
   }, [occupancy]);
 
+  const occupancyQueryByLot = useMemo(() => {
+    const result = new Map<number, (typeof occupancy)[number]>();
+    lots.forEach((lot, index) => {
+      result.set(lot.lotId, occupancy[index]);
+    });
+    return result;
+  }, [lots, occupancy]);
+
   const refetchAll = async () => {
     await Promise.all([list.refetch(), ...occupancy.map((entry) => entry.refetch())]);
   };
@@ -45,6 +53,7 @@ export function useParkingLots() {
     lots,
     occupancyByLot,
     occupancyQueries: occupancy,
+    occupancyQueryByLot,
     isFetching: list.isFetching || occupancy.some((entry) => entry.isFetching),
     refetchAll,
     page,

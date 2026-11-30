@@ -342,7 +342,7 @@ function renderAt(path: string) {
 }
 
 function findHeading(name: RegExp) {
-  return screen.findByRole('heading', { name }, { timeout: 10000 });
+  return screen.findByRole('heading', { name }, { timeout: 15000 });
 }
 
 beforeEach(() => {

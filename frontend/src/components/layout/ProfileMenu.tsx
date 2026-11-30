@@ -33,9 +33,9 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-surface-muted"
+        className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-50"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-xs font-semibold text-white">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white">
           {initials}
         </span>
         <span className="hidden sm:block">
@@ -54,7 +54,7 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
         <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold text-ink-900">{user.name}</p>
           <p className="truncate text-xs text-slate-500">{user.email}</p>
-          <Badge tone="info" className="mt-2">
+          <Badge tone="success" className="mt-2">
             {ROLE_LABELS[user.role]}
           </Badge>
         </div>

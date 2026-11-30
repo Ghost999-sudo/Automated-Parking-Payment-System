@@ -5,6 +5,7 @@ import { DataTable } from '@/components/common/DataTable';
 import { PageHeader } from '@/components/common/PageHeader';
 import { formatCount, formatCurrency, formatDateTime } from '@/lib/format';
 import { Car, Clock3, CreditCard, RefreshCw, Wallet } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { DashboardSection } from '../components/DashboardSection';
 import { DashboardStats } from '../components/DashboardStats';
 import {
@@ -18,6 +19,7 @@ import { humanizeStatus } from '../utils/status';
 
 export function OwnerDashboardPage() {
   const dashboard = useOwnerDashboard();
+  const navigate = useNavigate();
 
   const wallet = dashboard.wallet.data;
   const walletStatusTone = wallet?.status === 'ACTIVE' ? 'success' : 'danger';
@@ -62,16 +64,24 @@ export function OwnerDashboardPage() {
       <PageHeader
         eyebrow="Personal overview"
         title="My dashboard"
-        description="Your parking records and wallet activity. The backend does not expose owner-level aggregate reports."
+        description="Your vehicles, parking sessions, payments and wallet activity."
         actions={
-          <Button
-            variant="secondary"
-            leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
-            loading={dashboard.isFetching && !dashboard.isLoading}
-            onClick={onRefresh}
-          >
-            Refresh
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
+              loading={dashboard.isFetching && !dashboard.isLoading}
+              onClick={onRefresh}
+            >
+              Refresh
+            </Button>
+            <Button
+              leftIcon={<Wallet aria-hidden="true" className="h-4 w-4" />}
+              onClick={() => navigate('/wallet')}
+            >
+              Open wallet
+            </Button>
+          </>
         }
       />
 
@@ -98,6 +108,14 @@ export function OwnerDashboardPage() {
           <p className="mt-1 text-xs text-slate-500">
             Balances and transactions are reported by the backend in KES.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => navigate('/wallet')}>
+              Manage wallet
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate('/payments')}>
+              Payment history
+            </Button>
+          </div>
         </Card>
       )}
 

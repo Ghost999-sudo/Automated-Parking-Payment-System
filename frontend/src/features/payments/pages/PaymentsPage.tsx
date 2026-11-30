@@ -8,6 +8,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { Select } from '@/components/common/Select';
 import { useAuth } from '@/features/auth/authContext';
 import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
+import { DashboardStats } from '@/features/dashboard/components/DashboardStats';
 import {
   outstandingColumns,
   paymentColumns,
@@ -16,7 +17,7 @@ import { dashboardService } from '@/features/dashboard/services/dashboardService
 import { PAYMENT_METHOD_LABELS, humanizeStatus } from '@/features/dashboard/utils/status';
 import { useQuery } from '@tanstack/react-query';
 import { formatCount, formatCurrency, dateInputToInstant } from '@/lib/format';
-import { RefreshCw } from 'lucide-react';
+import { BarChart3, CreditCard, List, RefreshCw, Wallet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePayments } from '../hooks/usePayments';
@@ -127,6 +128,49 @@ export function PaymentsPage() {
   const reportPayments = report.data?.payments ?? [];
   const outstanding = report.data?.outstanding ?? [];
 
+  const paymentsSectionError = payments.error
+    ? new Error(paymentHistoryMessage(payments.error, 'The payment history could not be loaded.'))
+    : undefined;
+  const reportSectionError = report.error
+    ? new Error(paymentHistoryMessage(report.error, 'The payment report could not be loaded.'))
+    : undefined;
+
+  const stats = [
+    {
+      label: 'Payment attempts',
+      value: formatCount(payments.data?.total),
+      hint:
+        sessionId !== null || statusFilter
+          ? 'Matching supported filters'
+          : 'All records in your scope',
+      icon: CreditCard,
+    },
+    {
+      label: 'Rows on this page',
+      value: formatCount(items.length),
+      hint: `Page ${page + 1}`,
+      icon: List,
+    },
+    ...(isStaff && report.data
+      ? [
+          {
+            label: 'Report attempts',
+            value: formatCount(report.data.totalAttempts),
+            hint: 'Staff payment report',
+            icon: BarChart3,
+            tone: 'info' as const,
+          },
+          {
+            label: 'Successful amount',
+            value: formatCurrency(report.data.successfulAmount, 'KES'),
+            hint: 'Reported successful payments',
+            icon: Wallet,
+            tone: 'success' as const,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -147,6 +191,13 @@ export function PaymentsPage() {
             Refresh
           </Button>
         }
+      />
+
+      <DashboardStats
+        stats={stats}
+        loading={payments.isLoading || (isStaff && report.isLoading)}
+        error={undefined}
+        onRetry={refreshAll}
       />
 
       <Card
@@ -201,7 +252,7 @@ export function PaymentsPage() {
         title="Payment records"
         description={`${formatCount(payments.data?.total)} backend attempts`}
         loading={payments.isLoading}
-        error={payments.error}
+        error={paymentsSectionError}
         onRetry={() => void payments.refetch()}
         empty={payments.isSuccess && items.length === 0}
         emptyTitle="No payment records"
@@ -286,7 +337,7 @@ export function PaymentsPage() {
             title="Staff payment report"
             description="Totals and records returned by the backend report endpoint."
             loading={report.isLoading}
-            error={report.error}
+            error={reportSectionError}
             onRetry={() => void report.refetch()}
             empty={report.isSuccess && reportPayments.length === 0 && outstanding.length === 0}
             emptyTitle="No report records"
@@ -294,16 +345,16 @@ export function PaymentsPage() {
             bodyClassName="p-0"
           >
             <div className="grid gap-4 border-b border-border px-5 py-4 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="rounded-control border border-brand-100 bg-brand-50/60 px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
                   Total attempts
                 </p>
                 <p className="mt-1 text-2xl font-semibold text-ink-950">
                   {formatCount(report.data?.totalAttempts)}
                 </p>
               </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="rounded-control border border-brand-100 bg-brand-50/60 px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
                   Successful amount
                 </p>
                 <p className="mt-1 text-2xl font-semibold text-ink-950">
@@ -338,14 +389,6 @@ export function PaymentsPage() {
             />
           </DashboardSection>
         </>
-      )}
-
-      {payments.error && (
-        <Card title="Backend message">
-          <p role="alert" className="text-sm text-danger-700">
-            {paymentHistoryMessage(payments.error, 'The payment history could not be loaded.')}
-          </p>
-        </Card>
       )}
     </div>
   );

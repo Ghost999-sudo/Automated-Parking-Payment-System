@@ -21,7 +21,7 @@ export function BarChart({
   ariaLabel,
   formatValue = formatCount,
   formatAxisValue,
-  color = '#2563eb',
+  color = '#0b6547',
 }: BarChartProps) {
   const axisFormatter = formatAxisValue ?? ((value: number) => formatCurrency(value, 'KES'));
 
@@ -35,23 +35,23 @@ export function BarChart({
             data={data}
             margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
           >
-            <CartesianGrid stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid stroke="#dde5e0" vertical={false} />
             <XAxis
               dataKey="label"
-              tick={{ fill: '#64748b', fontSize: 11 }}
+              tick={{ fill: '#617169', fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: '#e2e8f0' }}
+              axisLine={{ stroke: '#dde5e0' }}
               interval="preserveStartEnd"
             />
             <YAxis
-              tick={{ fill: '#64748b', fontSize: 11 }}
+              tick={{ fill: '#617169', fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               width={84}
               tickFormatter={(value) => axisFormatter(Number(value))}
             />
             <Tooltip
-              cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+              cursor={{ fill: 'rgba(11, 101, 71, 0.08)' }}
               formatter={(value) => [formatValue(Number(value)), valueLabel]}
             />
             <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} maxBarSize={44} />

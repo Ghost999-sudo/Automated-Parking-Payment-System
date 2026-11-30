@@ -33,7 +33,7 @@ export function DashboardStats({ stats, loading, error, onRetry }: DashboardStat
   if (loading) {
     return (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true" aria-live="polite">
-        {Array.from({ length: stats.length }).map((_, index) => (
+        {Array.from({ length: Math.max(stats.length, 4) }).map((_, index) => (
           <Skeleton key={index} className="h-28 w-full rounded-card" />
         ))}
       </div>

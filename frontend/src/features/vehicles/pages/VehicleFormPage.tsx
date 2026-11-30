@@ -89,7 +89,7 @@ export function VehicleFormPage({ mode }: VehicleFormPageProps) {
   if (mode === 'edit' && vehicleId === null) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Edit vehicle" />
+        <PageHeader eyebrow="Vehicle management" title="Edit vehicle" />
         <Card title="Invalid vehicle">
           <p className="text-sm text-slate-600">That vehicle link is not valid.</p>
           <Button className="mt-4" onClick={() => navigate('/vehicles')}>
@@ -125,13 +125,22 @@ export function VehicleFormPage({ mode }: VehicleFormPageProps) {
       />
 
       {mode === 'create' ? (
-        <Card title="Vehicle details">{form}</Card>
+        <Card
+          title="Vehicle details"
+          description="Registration number, type and optional owner assignment"
+        >
+          {form}
+        </Card>
       ) : (
         <DashboardSection
           title="Vehicle details"
+          description="Registration number, type and optional owner assignment"
           loading={detail.detail.isLoading}
           error={detail.detail.error}
           onRetry={() => void detail.detail.refetch()}
+          empty={!initialValues}
+          emptyTitle="Vehicle not found"
+          emptyMessage="No vehicle record was returned for this link."
         >
           {initialValues ? form : null}
         </DashboardSection>

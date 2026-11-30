@@ -13,7 +13,7 @@ export interface TopbarProps {
 
 export function Topbar({ user, title, breadcrumbs, onOpenMobileNav }: TopbarProps) {
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur sm:px-6">
       <IconButton
         label="Open navigation"
         variant="ghost"

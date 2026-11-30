@@ -7,7 +7,7 @@ export interface SidebarProps {
 
 export function Sidebar({ user }: SidebarProps) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-sidebar hidden w-64 border-r border-white/10 bg-ink-950 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-sidebar hidden w-64 border-r border-brand-900 bg-brand-950 lg:flex">
       <SidebarContent user={user} />
     </aside>
   );

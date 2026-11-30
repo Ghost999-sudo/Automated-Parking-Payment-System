@@ -23,6 +23,7 @@ export interface NavItem {
   roles: readonly UserRole[];
   icon: LucideIcon;
   group: NavigationGroup;
+  groupByRole?: Partial<Record<UserRole, NavigationGroup>>;
 }
 
 const allRoles: readonly UserRole[] = ['ADMIN', 'ATTENDANT', 'OWNER'];
@@ -72,6 +73,7 @@ export const navItems: NavItem[] = [
     roles: allRoles,
     icon: ClipboardList,
     group: 'Operations',
+    groupByRole: { OWNER: 'Personal' },
   },
   {
     id: 'tickets',
@@ -112,6 +114,7 @@ export const navItems: NavItem[] = [
     roles: allRoles,
     icon: CreditCard,
     group: 'Financial',
+    groupByRole: { OWNER: 'Personal' },
   },
   {
     id: 'wallet',
@@ -151,7 +154,7 @@ export function getNavigationForRole(role: UserRole): NavigationSection[] {
   return groupOrder
     .map((group) => ({
       group,
-      items: items.filter((item) => item.group === group),
+      items: items.filter((item) => (item.groupByRole?.[role] ?? item.group) === group),
     }))
     .filter((section) => section.items.length > 0);
 }

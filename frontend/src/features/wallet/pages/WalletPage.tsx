@@ -6,6 +6,7 @@ import { Input } from '@/components/common/Input';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
+import { DashboardStats } from '@/features/dashboard/components/DashboardStats';
 import {
   sessionColumns,
   walletTransactionColumns,
@@ -16,7 +17,7 @@ import { paymentService } from '@/features/payments/services/paymentService';
 import { sessionService } from '@/features/sessions/services/sessionService';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatCount, formatCurrency, formatDateTime } from '@/lib/format';
-import { RefreshCw } from 'lucide-react';
+import { Clock3, Receipt, RefreshCw, Wallet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useWallet } from '../hooks/useWallet';
 import { useWalletDeposit } from '../hooks/useWalletDeposit';
@@ -123,9 +124,9 @@ export function WalletPage() {
     },
   ];
 
-  const walletErrorMessage = wallet.error
-    ? walletServerMessage(wallet.error, 'The wallet could not be loaded.')
-    : null;
+  const walletSectionError = wallet.error
+    ? new Error(walletServerMessage(wallet.error, 'The wallet could not be loaded.'))
+    : undefined;
   const depositErrorMessage =
     depositError ??
     (deposit.error
@@ -134,6 +135,33 @@ export function WalletPage() {
   const walletPaymentErrorMessage = walletPayment.error
     ? walletServerMessage(walletPayment.error, 'The wallet payment could not be recorded.')
     : null;
+
+  const stats = [
+    ...(wallet.data
+      ? [
+          {
+            label: 'Wallet balance',
+            value: formatCurrency(wallet.data.balance, 'KES'),
+            hint: `Wallet ${humanizeStatus(wallet.data.status)}`,
+            icon: Wallet,
+            tone: 'success' as const,
+          },
+        ]
+      : []),
+    {
+      label: 'Ledger entries',
+      value: formatCount(transactions.data?.total),
+      hint: 'Backend-confirmed wallet activity',
+      icon: Receipt,
+    },
+    {
+      label: 'Quoted sessions',
+      value: formatCount(awaitingPayment.length),
+      hint: 'Awaiting wallet payment',
+      icon: Clock3,
+      tone: 'info' as const,
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -153,40 +181,41 @@ export function WalletPage() {
         }
       />
 
+      <DashboardStats
+        stats={stats}
+        loading={wallet.isLoading || transactions.isLoading || activeSessions.isLoading}
+        error={undefined}
+        onRetry={refreshAll}
+      />
+
       <DashboardSection
         title="Wallet balance"
         description="Only backend-confirmed balance changes are displayed."
+        actions={
+          wallet.data ? (
+            <Badge tone={wallet.data.status === 'ACTIVE' ? 'success' : 'danger'} dot>
+              {humanizeStatus(wallet.data.status)}
+            </Badge>
+          ) : undefined
+        }
         loading={wallet.isLoading}
-        error={wallet.error}
+        error={walletSectionError}
         onRetry={() => void wallet.refetch()}
         empty={wallet.isSuccess && !wallet.data}
         emptyTitle="No wallet record"
         emptyMessage="The backend could not return a wallet for this account."
       >
         {wallet.data && (
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-3xl font-semibold tracking-tight text-ink-950">
-                {formatCurrency(wallet.data.balance, 'KES')}
-              </p>
-              <p className="mt-2 text-xs text-slate-500">
-                Wallet #{wallet.data.walletId} · Updated {formatDateTime(wallet.data.updatedAt)}
-              </p>
-            </div>
-            <Badge tone={wallet.data.status === 'ACTIVE' ? 'success' : 'danger'} dot>
-              {humanizeStatus(wallet.data.status)}
-            </Badge>
+          <div>
+            <p className="text-3xl font-semibold tracking-tight text-ink-950">
+              {formatCurrency(wallet.data.balance, 'KES')}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              Wallet #{wallet.data.walletId} · Updated {formatDateTime(wallet.data.updatedAt)}
+            </p>
           </div>
         )}
       </DashboardSection>
-
-      {walletErrorMessage && (
-        <Card title="Backend message">
-          <p role="alert" className="text-sm text-danger-700">
-            {walletErrorMessage}
-          </p>
-        </Card>
-      )}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card
@@ -233,8 +262,8 @@ export function WalletPage() {
           </form>
 
           {lastDeposit && (
-            <div className="mt-5 rounded-control border border-border bg-surface-muted/60 p-4">
-              <p className="text-sm font-semibold text-ink-900">STK push initiated</p>
+            <div className="mt-5 rounded-control border border-brand-100 bg-brand-50/70 p-4">
+              <p className="text-sm font-semibold text-brand-900">STK push initiated</p>
               <p className="mt-1 text-xs text-slate-600">
                 Complete the prompt on your phone, then refresh to let the backend report the
                 current balance and ledger.

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { DataTable } from '@/components/common/DataTable';
@@ -29,6 +30,20 @@ export function VehicleDetailPage() {
   const vehicle = useVehicleDetail(validId);
   const data = vehicle.detail.data;
   const canManage = user?.role === 'ADMIN' || user?.role === 'ATTENDANT';
+
+  if (validId === null) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Vehicle record" title="Vehicle details" />
+        <Card title="Invalid vehicle">
+          <p className="text-sm text-slate-600">That vehicle link is not valid.</p>
+          <Button className="mt-4" onClick={() => navigate('/vehicles')}>
+            Back to vehicles
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -64,14 +79,20 @@ export function VehicleDetailPage() {
 
       <DashboardSection
         title="Vehicle information"
+        description="Registration and ownership reported by the backend"
         loading={vehicle.detail.isLoading}
         error={vehicle.detail.error}
         onRetry={() => void vehicle.detail.refetch()}
+        empty={!data}
+        emptyTitle="Vehicle not found"
+        emptyMessage="No vehicle record was returned for this link."
+        actions={
+          data ? <Badge tone="info">{VEHICLE_TYPE_LABELS[data.vehicleType]}</Badge> : undefined
+        }
       >
         {data && (
           <dl>
             <DetailRow label="Registration" value={data.plateNumber} />
-            <DetailRow label="Type" value={VEHICLE_TYPE_LABELS[data.vehicleType]} />
             <DetailRow
               label="Owner ID"
               value={data.ownerId === null ? 'Unassigned' : String(data.ownerId)}
@@ -104,12 +125,6 @@ export function VehicleDetailPage() {
           caption="Parking sessions for this vehicle"
         />
       </DashboardSection>
-
-      {!validId && (
-        <Card title="Invalid vehicle">
-          <p className="text-sm text-slate-600">That vehicle link is not valid.</p>
-        </Card>
-      )}
     </div>
   );
 }

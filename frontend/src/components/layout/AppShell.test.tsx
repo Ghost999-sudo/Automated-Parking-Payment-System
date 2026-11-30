@@ -18,6 +18,12 @@ const owner: ShellUser = {
   role: 'OWNER',
 };
 
+const attendant: ShellUser = {
+  name: 'Attendant Preview',
+  email: 'attendant@example.local',
+  role: 'ATTENDANT',
+};
+
 function renderShell(user: ShellUser) {
   return render(
     <AuthProvider>
@@ -70,6 +76,15 @@ describe('AppShell', () => {
     expect(within(navigation).getByText('My Wallet')).toBeInTheDocument();
     expect(within(navigation).queryByText('Users')).not.toBeInTheDocument();
     expect(within(navigation).queryByText('Tickets')).not.toBeInTheDocument();
+  });
+
+  it('shows attendant operations navigation without admin management links', () => {
+    renderShell(attendant);
+
+    const navigation = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(navigation).getByRole('link', { name: 'Checkout' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Tickets' })).toBeInTheDocument();
+    expect(within(navigation).queryByText('Users')).not.toBeInTheDocument();
   });
 
   it('opens the mobile navigation drawer', async () => {

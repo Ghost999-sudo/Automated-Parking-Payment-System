@@ -9,11 +9,14 @@ import {
   humanizeStatus,
 } from '@/features/dashboard/utils/status';
 import { formatCurrency, formatDateTime } from '@/lib/format';
-import { RefreshCw } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
 import { usePaymentStatus } from '../hooks/usePaymentStatus';
 import { paymentStatusMessage } from '../utils/paymentStatus';
 import { paymentHistoryMessage } from '../utils/errors';
+
+const backLinkClassName =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold text-ink-800 transition-colors hover:bg-surface-muted';
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -30,6 +33,9 @@ export function PaymentDetailPage() {
   const validId = Number.isInteger(paymentId) && paymentId > 0 ? paymentId : null;
   const payment = usePaymentStatus(validId);
   const data = payment.data;
+  const detailSectionError = payment.error
+    ? new Error(paymentHistoryMessage(payment.error, 'The payment record could not be loaded.'))
+    : undefined;
 
   return (
     <div className="space-y-6">
@@ -49,9 +55,10 @@ export function PaymentDetailPage() {
         }
       />
 
-      <Button variant="ghost" onClick={() => window.history.back()}>
+      <Link to="/payments" className={backLinkClassName}>
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         Back to payments
-      </Button>
+      </Link>
 
       <DashboardSection
         title="Payment information"
@@ -61,7 +68,7 @@ export function PaymentDetailPage() {
             : 'Backend-reported payment state.'
         }
         loading={payment.isLoading}
-        error={payment.error}
+        error={detailSectionError}
         onRetry={() => void payment.refetch()}
         empty={payment.isSuccess && !data}
       >
@@ -92,17 +99,11 @@ export function PaymentDetailPage() {
         )}
       </DashboardSection>
 
-      {payment.error && (
-        <Card title="Backend message">
-          <p role="alert" className="text-sm text-danger-700">
-            {paymentHistoryMessage(payment.error, 'The payment record could not be loaded.')}
-          </p>
-        </Card>
-      )}
-
       {!validId && (
-        <Card title="Invalid payment link">
-          <p className="text-sm text-slate-600">That payment link is not valid.</p>
+        <Card title="Invalid payment link" className="border-brand-100">
+          <p role="alert" className="text-sm text-slate-600">
+            That payment link is not valid. Use the payment history to open a valid record.
+          </p>
         </Card>
       )}
     </div>

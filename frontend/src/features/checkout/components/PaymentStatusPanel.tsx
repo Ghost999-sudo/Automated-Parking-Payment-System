@@ -1,5 +1,6 @@
 import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
+import { ErrorState } from '@/components/common/ErrorState';
 import type { PaymentResponse } from '@/features/dashboard/types';
 import {
   humanizeStatus,
@@ -8,10 +9,13 @@ import {
 } from '@/features/dashboard/utils/status';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { paymentStatusMessage } from '@/features/payments/utils/paymentStatus';
+import { AlertCircle, CheckCircle2, Clock3 } from 'lucide-react';
 
 export interface PaymentStatusPanelProps {
   payment: PaymentResponse | null;
   refreshing: boolean;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -23,7 +27,25 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function PaymentStatusPanel({ payment, refreshing }: PaymentStatusPanelProps) {
+export function PaymentStatusPanel({
+  payment,
+  refreshing,
+  errorMessage,
+  onRetry,
+}: PaymentStatusPanelProps) {
+  if (errorMessage) {
+    return (
+      <Card title="Payment status" description="Backend-reported payment state.">
+        <ErrorState
+          title="Payment status unavailable"
+          message={errorMessage}
+          onRetry={onRetry}
+          retryLabel="Retry payment status"
+        />
+      </Card>
+    );
+  }
+
   if (!payment) {
     return (
       <Card title="Payment status" description="No payment attempt has been recorded yet.">
@@ -34,18 +56,38 @@ export function PaymentStatusPanel({ payment, refreshing }: PaymentStatusPanelPr
     );
   }
 
+  const tone = PAYMENT_STATUS_TONES[payment.paymentStatus];
+  const awaitingConfirmation =
+    payment.paymentStatus === 'INITIATED' || payment.paymentStatus === 'PENDING';
+  const bannerStyles = awaitingConfirmation
+    ? 'bg-warning-50 text-warning-700'
+    : tone === 'success'
+      ? 'bg-success-50 text-success-700'
+      : 'bg-danger-50 text-danger-700';
+  const BannerIcon = awaitingConfirmation
+    ? Clock3
+    : tone === 'success'
+      ? CheckCircle2
+      : AlertCircle;
+
   return (
     <Card
       title="Payment status"
       description={refreshing ? 'Refreshing backend status…' : 'Backend-reported payment state.'}
       actions={
-        <Badge tone={PAYMENT_STATUS_TONES[payment.paymentStatus]} dot>
-          {humanizeStatus(payment.paymentStatus)}
-        </Badge>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Badge tone={tone} dot>
+            {humanizeStatus(payment.paymentStatus)}
+          </Badge>
+          {awaitingConfirmation && <Badge tone="warning">Awaiting backend confirmation</Badge>}
+        </div>
       }
     >
-      <p className="mb-5 rounded-control bg-surface-muted px-4 py-3 text-sm text-slate-700">
-        {paymentStatusMessage(payment.paymentStatus)}
+      <p
+        className={`mb-5 flex items-start gap-2 rounded-control px-4 py-3 text-sm ${bannerStyles}`}
+      >
+        <BannerIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>{paymentStatusMessage(payment.paymentStatus)}</span>
       </p>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Detail label="Receipt" value={payment.receiptNumber} />

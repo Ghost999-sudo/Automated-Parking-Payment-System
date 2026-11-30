@@ -9,7 +9,7 @@ import { useAuth } from '@/features/auth/authContext';
 import { ROLE_LABELS } from '@/lib/auth/roles';
 import { formatDateTime } from '@/lib/format';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { CheckCircle2, Power, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useUser } from '../hooks/useUser';
@@ -59,12 +59,26 @@ export function UserDetailPage() {
       : 'ACTIVE'
     : null;
 
+  if (!validId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="User account" title="User details" />
+        <Card title="Invalid user link">
+          <p className="text-sm text-slate-600">That user link is not valid.</p>
+          <Button className="mt-4" onClick={() => navigate('/users')}>
+            Back to users
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="User account"
         title={data?.fullName ?? 'User details'}
-        description="Backend-reported user profile and administrative status."
+        description="Backend-reported profile and administrative status."
         actions={
           <>
             <Button
@@ -90,52 +104,69 @@ export function UserDetailPage() {
 
       <DashboardSection
         title="User information"
-        description="Only backend-supported user fields are shown."
+        description="Only fields returned by the backend are shown."
         loading={userQuery.isLoading}
         error={userQuery.error}
         onRetry={() => void userQuery.refetch()}
         empty={userQuery.isSuccess && !data}
-      >
-        {data && (
-          <>
-            <div className="mb-5 flex flex-wrap items-center gap-3">
+        emptyTitle="User not found"
+        emptyMessage="No user record was returned for this link."
+        actions={
+          data ? (
+            <>
               <Badge tone={statusTones[data.status]} dot>
                 {humanizeStatus(data.status)}
               </Badge>
               <Badge tone="info">{ROLE_LABELS[data.role]}</Badge>
-            </div>
-            <dl>
-              <DetailRow label="User ID" value={`#${data.userId}`} />
-              <DetailRow label="Full name" value={data.fullName} />
-              <DetailRow label="Email" value={data.email} />
-              <DetailRow label="Phone" value={data.phone ?? 'Not provided'} />
-              <DetailRow label="Role" value={ROLE_LABELS[data.role]} />
-              <DetailRow label="Status" value={humanizeStatus(data.status)} />
-              <DetailRow label="Created at" value={formatDateTime(data.createdAt)} />
-              <DetailRow label="Updated at" value={formatDateTime(data.updatedAt)} />
-            </dl>
-          </>
+            </>
+          ) : undefined
+        }
+      >
+        {data && (
+          <dl>
+            <DetailRow label="User ID" value={`#${data.userId}`} />
+            <DetailRow label="Full name" value={data.fullName} />
+            <DetailRow label="Email" value={data.email} />
+            <DetailRow label="Phone" value={data.phone ?? 'Not provided'} />
+            <DetailRow label="Role" value={ROLE_LABELS[data.role]} />
+            <DetailRow label="Status" value={humanizeStatus(data.status)} />
+            <DetailRow label="Created at" value={formatDateTime(data.createdAt)} />
+            <DetailRow label="Updated at" value={formatDateTime(data.updatedAt)} />
+          </dl>
         )}
       </DashboardSection>
 
       {data && nextStatus && (
         <Card
           title="Account status"
-          description="Status changes use the backend PATCH /users/{id}/status endpoint."
+          description="Status changes are sent to the backend user endpoint."
         >
           {isSelf && nextStatus === 'INACTIVE' ? (
-            <p className="text-sm text-slate-600">
-              You cannot deactivate the account currently signed in from this screen.
-            </p>
+            <div className="rounded-control border border-brand-100 bg-brand-50/70 p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-brand-900">
+                <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+                Current account
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                You cannot deactivate the account currently signed in from this screen.
+              </p>
+            </div>
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-slate-600">
                 {nextStatus === 'INACTIVE'
-                  ? 'Deactivating prevents the user from logging in. Historical records are preserved by the backend.'
+                  ? 'Deactivating prevents the user from signing in. Historical records are preserved by the backend.'
                   : 'Reactivating allows this account to sign in again if credentials are valid.'}
               </p>
               <Button
                 variant={nextStatus === 'INACTIVE' ? 'danger' : 'secondary'}
+                leftIcon={
+                  nextStatus === 'INACTIVE' ? (
+                    <Power aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                  )
+                }
                 loading={statusMutation.isPending}
                 disabled={statusMutation.isPending}
                 onClick={() => setConfirmStatus(nextStatus)}
@@ -143,7 +174,10 @@ export function UserDetailPage() {
                 {nextStatus === 'INACTIVE' ? 'Deactivate user' : 'Activate user'}
               </Button>
               {statusMutation.error && (
-                <p role="alert" className="text-sm text-danger-700">
+                <p
+                  role="alert"
+                  className="rounded-control border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm text-danger-700"
+                >
                   {userServerMessage(statusMutation.error, 'The user status could not be updated.')}
                 </p>
               )}
@@ -154,7 +188,7 @@ export function UserDetailPage() {
             open={confirmStatus !== null}
             onClose={() => setConfirmStatus(null)}
             title={confirmStatus === 'INACTIVE' ? 'Deactivate this user?' : 'Activate this user?'}
-            description="The backend remains authoritative for the status change."
+            description="Confirm the status change. The backend remains authoritative."
             footer={
               <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" onClick={() => setConfirmStatus(null)}>
@@ -181,12 +215,6 @@ export function UserDetailPage() {
                 : `This will allow ${data.fullName} to sign in again if their credentials are valid.`}
             </p>
           </Modal>
-        </Card>
-      )}
-
-      {!validId && (
-        <Card title="Invalid user link">
-          <p className="text-sm text-slate-600">That user link is not valid.</p>
         </Card>
       )}
     </div>

@@ -10,7 +10,7 @@ import { DashboardStats } from '@/features/dashboard/components/DashboardStats';
 import { sessionColumns } from '@/features/dashboard/components/dashboardColumns';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { formatCount, formatDateTime } from '@/lib/format';
-import { Pencil, Power, RefreshCw } from 'lucide-react';
+import { Activity, CarFront, CheckCircle2, Pencil, Power, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useParkingLotActions } from '../hooks/useParkingLotActions';
@@ -46,15 +46,24 @@ export function ParkingLotDetailPage() {
   const occupancy = facility.occupancy.data;
   const stats = occupancy
     ? [
-        { label: 'Total capacity', value: formatCount(occupancy.totalCapacity) },
+        {
+          label: 'Total capacity',
+          value: formatCount(occupancy.totalCapacity),
+          hint: 'Spaces in this facility',
+          icon: CarFront,
+        },
         {
           label: 'Occupied spaces',
           value: formatCount(occupancy.occupiedSpaces),
+          hint: 'Active and awaiting payment',
+          icon: Activity,
           tone: 'warning' as const,
         },
         {
           label: 'Available spaces',
           value: formatCount(occupancy.availableSpaces),
+          hint: 'Reported by the backend',
+          icon: CheckCircle2,
           tone: 'success' as const,
         },
       ]
@@ -80,7 +89,7 @@ export function ParkingLotDetailPage() {
   if (lotId === null) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Parking facility" />
+        <PageHeader eyebrow="Parking facility" title="Parking facility" />
         <Card title="Invalid facility">
           <p className="text-sm text-slate-600">That parking facility link is not valid.</p>
           <Button className="mt-4" onClick={() => navigate('/parking-lots')}>
@@ -96,7 +105,7 @@ export function ParkingLotDetailPage() {
       <PageHeader
         eyebrow="Parking facility"
         title={lot ? lot.lotName : 'Parking facility'}
-        description="Facility details, live occupancy and associated parking sessions."
+        description="Facility details, current occupancy and associated parking sessions."
         actions={
           <>
             <Button
@@ -136,27 +145,31 @@ export function ParkingLotDetailPage() {
 
       <DashboardSection
         title="Facility information"
+        description="Facility record reported by the backend"
         loading={facility.detail.isLoading}
         error={facility.detail.error}
         onRetry={() => void facility.detail.refetch()}
+        empty={!lot}
+        emptyTitle="Facility not found"
+        emptyMessage="No facility record was returned for this link."
+        actions={
+          lot ? (
+            <Badge tone={statusTones[lot.status]} dot>
+              {lot.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+            </Badge>
+          ) : undefined
+        }
       >
         {lot && (
           <dl>
             <DetailRow label="Facility" value={lot.lotName} />
             <DetailRow label="Location" value={lot.location} />
             <DetailRow label="Capacity" value={formatCount(lot.totalCapacity)} />
-            <DetailRow label="Status" value={lot.status === 'ACTIVE' ? 'Active' : 'Inactive'} />
             <DetailRow label="Created" value={formatDateTime(lot.createdAt)} />
             <DetailRow label="Last updated" value={formatDateTime(lot.updatedAt)} />
           </dl>
         )}
       </DashboardSection>
-
-      {lot && (
-        <Badge tone={statusTones[lot.status]} dot>
-          {lot.status === 'ACTIVE' ? 'Active facility' : 'Inactive facility'}
-        </Badge>
-      )}
 
       <DashboardStats
         stats={stats}
@@ -164,7 +177,7 @@ export function ParkingLotDetailPage() {
         error={facility.occupancy.error}
         onRetry={() => void facility.occupancy.refetch()}
       />
-      <p className="-mt-3 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-slate-500">
         Occupancy counts ACTIVE and AWAITING_PAYMENT sessions reported by the backend.
       </p>
 

@@ -15,9 +15,10 @@ import type { PaymentResponse } from '@/features/dashboard/types';
 import { isPaymentConfirmed, createIdempotencyKey } from '@/features/payments/utils/paymentStatus';
 import { usePaymentStatus } from '@/features/payments/hooks/usePaymentStatus';
 import { formatCurrency, formatDateTime } from '@/lib/format';
-import { ArrowRight, CheckCircle2, ScanLine } from 'lucide-react';
+import { ArrowRight, CheckCircle2, RefreshCw, ScanLine } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CheckoutStepper } from '../components/CheckoutStepper';
 import { FeeBreakdown } from '../components/FeeBreakdown';
 import { PaymentMethodPicker } from '../components/PaymentMethodPicker';
 import { PaymentStatusPanel } from '../components/PaymentStatusPanel';
@@ -28,7 +29,7 @@ import { useCompleteSession } from '../hooks/useCompleteSession';
 import { useOutstanding } from '../hooks/useOutstanding';
 import { useSessionPayments } from '../hooks/useSessionPayments';
 import { useTicketLookup } from '../hooks/useTicketLookup';
-import type { CheckoutQuoteResponse } from '../types';
+import type { CheckoutQuoteResponse, CheckoutStep } from '../types';
 import { checkoutServerMessage } from '../utils/errors';
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -66,6 +67,23 @@ export function CheckoutPage() {
   const outstandingAmount = outstanding.data?.outstandingAmount ?? null;
   const fullyPaid = outstandingAmount !== null && outstandingAmount <= 0;
   const confirmed = currentPayment ? isPaymentConfirmed(currentPayment.paymentStatus) : false;
+  const paymentConfirmed = fullyPaid && confirmed;
+  const sessionCompleted = session?.status === 'COMPLETED';
+
+  const activeStep: CheckoutStep = !session
+    ? 'lookup'
+    : !quote
+      ? 'quote'
+      : !paymentConfirmed
+        ? 'payment'
+        : 'complete';
+  const completedSteps: Record<CheckoutStep, boolean> = {
+    lookup: session !== null,
+    session: session !== null,
+    quote: quote !== null,
+    payment: paymentConfirmed,
+    complete: sessionCompleted,
+  };
 
   const selectSession = (id: number) => {
     setSessionId(id);
@@ -91,6 +109,15 @@ export function CheckoutPage() {
     });
   };
 
+  const retryTicketLookup = () => {
+    const value = ticketToken.trim();
+    if (!value) return;
+    setLookupError(null);
+    ticketLookup.lookup.mutate(value, {
+      onSuccess: (result) => selectSession(result.sessionId),
+    });
+  };
+
   const handleManualSessionSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const id = Number(manualSessionId.trim());
@@ -103,7 +130,7 @@ export function CheckoutPage() {
   };
 
   const handleQuote = () => {
-    if (sessionId === null) return;
+    if (sessionId === null || fullyPaid) return;
     quotes.quote.mutate(sessionId, { onSuccess: setQuote });
   };
 
@@ -137,8 +164,6 @@ export function CheckoutPage() {
     if (sessionId === null) return;
     completion.complete.mutate(sessionId, {
       onSuccess: () => {
-        setQuote(null);
-        setLastPayment(null);
         void checkoutSession.session.refetch();
       },
     });
@@ -161,6 +186,9 @@ export function CheckoutPage() {
   const paymentAttemptsErrorMessage = sessionPayments.payments.error
     ? checkoutServerMessage(sessionPayments.payments.error, 'Payment attempts could not be loaded.')
     : null;
+  const paymentStatusErrorMessage = paymentStatus.error
+    ? checkoutServerMessage(paymentStatus.error, 'The payment status could not be loaded.')
+    : null;
   const paymentErrorMessage =
     payments.recordCash.error || payments.initiateMpesa.error
       ? checkoutServerMessage(
@@ -170,6 +198,10 @@ export function CheckoutPage() {
       : null;
   const completionErrorMessage = completion.complete.error
     ? checkoutServerMessage(completion.complete.error, 'The session could not be completed.')
+    : null;
+
+  const quoteDisabledReason = fullyPaid
+    ? 'The backend reports this session as fully paid; a new quote is not required.'
     : null;
 
   const paymentDisabledReason = !session
@@ -197,7 +229,7 @@ export function CheckoutPage() {
       <PageHeader
         eyebrow="Parking operations"
         title="Checkout"
-        description="Validate a ticket or enter a session ID, create the backend quote, record payment and complete the session."
+        description="Four backend-enforced steps: find the session, create a quote, record payment and complete parking."
         actions={
           <Button
             variant="secondary"
@@ -209,10 +241,17 @@ export function CheckoutPage() {
         }
       />
 
+      <CheckoutStepper active={activeStep} completed={completedSteps} />
+
       <div className="grid gap-6 xl:grid-cols-2">
         <Card
-          title="1. Find a session"
-          description="Ticket validation and session lookup are both performed by the backend."
+          title="1. Find session"
+          description="Validate a backend-issued QR ticket or load an existing session by ID."
+          actions={
+            <Badge tone="info" dot>
+              Backend lookup
+            </Badge>
+          }
         >
           <form className="space-y-4" onSubmit={handleTicketSubmit} noValidate>
             <Input
@@ -263,18 +302,28 @@ export function CheckoutPage() {
           </form>
 
           {ticketErrorMessage && (
-            <p
-              role="alert"
-              className="mt-4 rounded-control bg-danger-50 px-4 py-3 text-sm text-danger-700"
-            >
-              {ticketErrorMessage}
-            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-danger-50 px-4 py-3">
+              <p role="alert" className="text-sm text-danger-700">
+                {ticketErrorMessage}
+              </p>
+              {ticketLookup.lookup.error && ticketToken.trim() && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={ticketLookup.lookup.isPending}
+                  onClick={retryTicketLookup}
+                >
+                  Retry lookup
+                </Button>
+              )}
+            </div>
           )}
         </Card>
 
         <DashboardSection
           title="Session"
           description="Backend session record used for checkout."
+          actions={<Badge tone="neutral">Backend record</Badge>}
           loading={checkoutSession.session.isLoading}
           error={checkoutSession.session.error}
           onRetry={() => void checkoutSession.session.refetch()}
@@ -309,15 +358,33 @@ export function CheckoutPage() {
 
       {session && isOpenSession && (
         <Card
-          title="2. Create checkout quote"
-          description="This staff action recalculates the fee and moves the session to awaiting payment."
+          title="2. Create quote"
+          description="This staff action recalculates the fee through the backend and moves the session to awaiting payment."
+          actions={
+            <Badge tone="info" dot>
+              Staff action
+            </Badge>
+          }
         >
           {quoteErrorMessage && (
-            <p
-              role="alert"
-              className="mb-4 rounded-control bg-danger-50 px-4 py-3 text-sm text-danger-700"
-            >
-              {quoteErrorMessage}
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-control bg-danger-50 px-4 py-3">
+              <p role="alert" className="text-sm text-danger-700">
+                {quoteErrorMessage}
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={quotes.quote.isPending}
+                disabled={quoteDisabledReason !== null}
+                onClick={handleQuote}
+              >
+                Retry quote
+              </Button>
+            </div>
+          )}
+          {quoteDisabledReason && (
+            <p className="mb-4 rounded-control bg-warning-50 px-4 py-3 text-sm text-warning-700">
+              {quoteDisabledReason}
             </p>
           )}
           {session.status === 'AWAITING_PAYMENT' && (
@@ -326,17 +393,17 @@ export function CheckoutPage() {
               new calculation at the current time.
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
             <Button
               type="button"
               loading={quotes.quote.isPending}
-              disabled={fullyPaid}
+              disabled={quoteDisabledReason !== null}
               onClick={handleQuote}
             >
               {session.status === 'AWAITING_PAYMENT' ? 'Refresh quote' : 'Start checkout quote'}
             </Button>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-slate-500">
+            <div className="min-w-0 flex-1 rounded-control bg-surface-muted px-4 py-3">
+              <p className="text-xs text-slate-600">
                 A read-only estimate from the same backend calculator is shown before quoting:{' '}
                 <span className="font-semibold text-ink-900">
                   {quotes.estimate.isSuccess
@@ -371,6 +438,13 @@ export function CheckoutPage() {
 
       {quote && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-baseline gap-3 border-b border-border pb-3">
+            <h2 className="text-lg font-semibold text-ink-950">3. Pay</h2>
+            <p className="text-sm text-slate-500">
+              Review the backend quote, choose a staff method and wait for backend confirmation.
+            </p>
+          </div>
+
           <FeeBreakdown
             quote={quote}
             outstanding={outstanding.data}
@@ -394,21 +468,37 @@ export function CheckoutPage() {
           <PaymentStatusPanel
             payment={currentPayment}
             refreshing={paymentStatus.isFetching && !paymentStatus.isLoading}
+            errorMessage={paymentStatusErrorMessage}
+            onRetry={() => void paymentStatus.refetch()}
           />
 
           <Card
             title="4. Complete session"
             description="Completion is enforced by the backend after successful payment coverage."
+            actions={
+              <Badge tone="info" dot>
+                Backend enforced
+              </Badge>
+            }
           >
             {completionErrorMessage && (
-              <p
-                role="alert"
-                className="mb-4 rounded-control bg-danger-50 px-4 py-3 text-sm text-danger-700"
-              >
-                {completionErrorMessage}
-              </p>
+              <div className="mb-4 flex flex-wrap items-center gap-3 rounded-control bg-danger-50 px-4 py-3">
+                <p role="alert" className="text-sm text-danger-700">
+                  {completionErrorMessage}
+                </p>
+                {completionDisabledReason === null && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={completion.complete.isPending}
+                    onClick={handleComplete}
+                  >
+                    Retry completion
+                  </Button>
+                )}
+              </div>
             )}
-            {session?.status === 'COMPLETED' ? (
+            {sessionCompleted ? (
               <div className="flex flex-wrap items-center gap-3">
                 <Badge tone="success" dot>
                   Completed
@@ -418,7 +508,7 @@ export function CheckoutPage() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
                 <Button
                   type="button"
                   loading={completion.complete.isPending}
@@ -429,7 +519,9 @@ export function CheckoutPage() {
                   Complete session
                 </Button>
                 {completionDisabledReason && (
-                  <p className="text-xs text-slate-600">{completionDisabledReason}</p>
+                  <p className="rounded-control bg-warning-50 px-3 py-2 text-xs text-warning-700">
+                    {completionDisabledReason}
+                  </p>
                 )}
               </div>
             )}
@@ -463,6 +555,7 @@ export function CheckoutPage() {
                 variant="secondary"
                 size="sm"
                 loading={paymentStatus.isFetching}
+                leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
                 onClick={() =>
                   void Promise.all([
                     paymentStatus.refetch(),

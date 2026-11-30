@@ -1,24 +1,16 @@
 import { BarChart } from '@/components/charts/BarChart';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { Card } from '@/components/common/Card';
 import { DataTable } from '@/components/common/DataTable';
 import { Input } from '@/components/common/Input';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Select } from '@/components/common/Select';
 import { useAuth } from '@/features/auth/authContext';
-import { formatCount, formatCurrency, formatDateTime, dateInputToInstant } from '@/lib/format';
-import {
-  Activity,
-  Car,
-  CheckCircle2,
-  Clock3,
-  CreditCard,
-  RefreshCw,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { dateInputToInstant, formatCount, formatCurrency, formatDateTime } from '@/lib/format';
+import { CarFront, CheckCircle2, Clock3, RefreshCw, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
-import { Card } from '@/components/common/Card';
+import { useNavigate } from 'react-router-dom';
 import { DashboardSection } from '../components/DashboardSection';
 import { DashboardStats } from '../components/DashboardStats';
 import { outstandingColumns, paymentColumns, sessionColumns } from '../components/dashboardColumns';
@@ -34,6 +26,8 @@ const groupByOptions = [
 
 export function StaffDashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const isAttendant = user?.role === 'ATTENDANT';
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [groupBy, setGroupBy] = useState<RevenueGroupBy>('DAY');
@@ -52,81 +46,187 @@ export function StaffDashboardPage() {
   const paymentReport = dashboard.payments.data;
 
   const stats = summary
-    ? [
-        {
-          label: 'Total capacity',
-          value: formatCount(summary.totalCapacity),
-          hint: 'Spaces in active lots',
-          icon: Car,
-        },
-        {
-          label: 'Occupied spaces',
-          value: formatCount(summary.occupiedSpaces),
-          hint: 'Active or awaiting payment',
-          icon: Activity,
-          tone: 'warning' as const,
-        },
-        {
-          label: 'Available spaces',
-          value: formatCount(summary.availableSpaces),
-          hint: 'Reported by the backend',
-          icon: CheckCircle2,
-          tone: 'success' as const,
-        },
-        {
-          label: 'Active sessions',
-          value: formatCount(summary.activeSessions),
-          hint: `${formatCount(summary.completedSessions)} completed`,
-          icon: Clock3,
-          tone: 'info' as const,
-        },
-        {
-          label: 'Registered vehicles',
-          value: formatCount(summary.totalVehicles),
-          hint: 'All vehicles in the backend',
-          icon: Users,
-        },
-        {
-          label: 'Daily revenue',
-          value: formatCurrency(summary.dailyRevenue, 'KES'),
-          hint: 'Successful payments today',
-          icon: Wallet,
-        },
-        {
-          label: 'Monthly revenue',
-          value: formatCurrency(summary.monthlyRevenue, 'KES'),
-          hint: `Week: ${formatCurrency(summary.weeklyRevenue, 'KES')}`,
-          icon: Wallet,
-          tone: 'success' as const,
-        },
-        {
-          label: 'Payment attempts',
-          value: formatCount(paymentReport?.totalAttempts),
-          hint: `${formatCurrency(paymentReport?.successfulAmount, 'KES')} successful`,
-          icon: CreditCard,
-        },
-      ]
+    ? isAttendant
+      ? [
+          {
+            label: 'Active sessions',
+            value: formatCount(summary.activeSessions),
+            hint: `${formatCount(summary.completedSessions)} completed`,
+            icon: Clock3,
+            tone: 'info' as const,
+          },
+          {
+            label: 'Available spaces',
+            value: formatCount(summary.availableSpaces),
+            hint: 'Reported by the backend',
+            icon: CheckCircle2,
+            tone: 'success' as const,
+          },
+          {
+            label: 'Daily revenue',
+            value: formatCurrency(summary.dailyRevenue, 'KES'),
+            hint: 'Successful payments today',
+            icon: Wallet,
+          },
+          {
+            label: 'Registered vehicles',
+            value: formatCount(summary.totalVehicles),
+            hint: 'Vehicles in the backend',
+            icon: Users,
+          },
+        ]
+      : [
+          {
+            label: 'Registered vehicles',
+            value: formatCount(summary.totalVehicles),
+            hint: 'Vehicles in the backend',
+            icon: Users,
+          },
+          {
+            label: 'Available spaces',
+            value: formatCount(summary.availableSpaces),
+            hint: `Of ${formatCount(summary.totalCapacity)} total spaces`,
+            icon: CheckCircle2,
+            tone: 'success' as const,
+          },
+          {
+            label: 'Active sessions',
+            value: formatCount(summary.activeSessions),
+            hint: `${formatCount(summary.completedSessions)} completed`,
+            icon: Clock3,
+            tone: 'info' as const,
+          },
+          {
+            label: 'Daily revenue',
+            value: formatCurrency(summary.dailyRevenue, 'KES'),
+            hint: `Week: ${formatCurrency(summary.weeklyRevenue, 'KES')}`,
+            icon: Wallet,
+          },
+        ]
     : [];
+
+  const occupancyPercent =
+    summary && summary.totalCapacity > 0
+      ? Math.min(100, Math.round((summary.occupiedSpaces / summary.totalCapacity) * 100))
+      : 0;
 
   const onRefresh = () => {
     void dashboard.refetchAll();
   };
 
+  const outstandingSection = (
+    <DashboardSection
+      title="Outstanding payments"
+      description="Sessions awaiting payment with a positive balance reported by the backend"
+      loading={dashboard.payments.isLoading}
+      error={dashboard.payments.error}
+      onRetry={() => void dashboard.payments.refetch()}
+      empty={!paymentReport?.outstanding.length}
+      emptyTitle="No outstanding payments"
+      emptyMessage="There are no sessions with an unpaid balance."
+      bodyClassName="p-0"
+    >
+      <DataTable
+        columns={outstandingColumns}
+        data={paymentReport?.outstanding ?? []}
+        getRowId={(row) => row.sessionId}
+        caption="Outstanding payment rows"
+      />
+    </DashboardSection>
+  );
+
+  const reportSections = (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <DashboardSection
+        title="Revenue over time"
+        description={`${formatCurrency(revenue?.totalRevenue, 'KES')} from ${formatCount(
+          revenue?.successfulPayments,
+        )} successful payments`}
+        loading={dashboard.revenue.isLoading}
+        error={dashboard.revenue.error}
+        onRetry={() => void dashboard.revenue.refetch()}
+        empty={!revenue?.buckets.length}
+        emptyTitle="No successful payments"
+        emptyMessage="There is no revenue to chart for the selected period."
+      >
+        <BarChart
+          data={(revenue?.buckets ?? []).map((bucket) => ({
+            label: bucket.period,
+            value: bucket.amount,
+          }))}
+          valueLabel="Revenue"
+          ariaLabel="Revenue by period from backend report"
+          formatValue={(value) => formatCurrency(value, 'KES')}
+          formatAxisValue={(value) => formatCount(value)}
+        />
+        {revenue && Object.keys(revenue.revenueByPaymentMethod).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+            {Object.entries(revenue.revenueByPaymentMethod).map(([method, amount]) => (
+              <Badge key={method} tone="success">
+                {PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]}:{' '}
+                {formatCurrency(amount, 'KES')}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </DashboardSection>
+
+      <DashboardSection
+        title="Occupancy by lot"
+        description={`${formatCount(occupancy?.occupiedNow)} occupied of ${formatCount(
+          occupancy?.totalCapacity,
+        )} active spaces`}
+        loading={dashboard.occupancy.isLoading}
+        error={dashboard.occupancy.error}
+        onRetry={() => void dashboard.occupancy.refetch()}
+        empty={!occupancy?.lots.length}
+        emptyTitle="No parking lots"
+        emptyMessage="No lots are available for this occupancy report."
+      >
+        <BarChart
+          data={(occupancy?.lots ?? []).map((lot) => ({
+            label: lot.lotName,
+            value: lot.occupiedNow,
+          }))}
+          valueLabel="Occupied spaces"
+          ariaLabel="Occupied spaces by parking lot from backend report"
+          formatValue={(value) => `${formatCount(value)} spaces`}
+          formatAxisValue={(value) => formatCount(value)}
+        />
+        <p className="mt-4 text-xs text-slate-500">
+          {formatCount(occupancy?.availableNow)} spaces currently available across active lots.
+        </p>
+      </DashboardSection>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Operations overview"
-        title={user?.role === 'ATTENDANT' ? 'Attendant dashboard' : 'Parking overview'}
-        description="Live figures reported by the parking backend. Dates are interpreted in Africa/Nairobi time."
+        eyebrow={isAttendant ? 'Attendant workspace' : 'Operations overview'}
+        title={isAttendant ? 'Attendant dashboard' : 'Parking overview'}
+        description={
+          isAttendant
+            ? 'Check vehicles in, clear outstanding payments and keep parking moving.'
+            : 'Current operational and financial figures reported by the parking backend.'
+        }
         actions={
-          <Button
-            variant="secondary"
-            leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
-            loading={dashboard.isFetching && !dashboard.isLoading}
-            onClick={onRefresh}
-          >
-            Refresh
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
+              loading={dashboard.isFetching && !dashboard.isLoading}
+              onClick={onRefresh}
+            >
+              Refresh
+            </Button>
+            <Button
+              leftIcon={<CarFront aria-hidden="true" className="h-4 w-4" />}
+              onClick={() => navigate('/operations')}
+            >
+              Check in vehicle
+            </Button>
+          </>
         }
       />
 
@@ -138,9 +238,37 @@ export function StaffDashboardPage() {
       />
 
       {summary && (
-        <p className="-mt-3 text-xs text-slate-500">
-          Summary generated {formatDateTime(summary.generatedAt)} · Times shown in Africa/Nairobi.
-        </p>
+        <Card
+          title="Occupancy snapshot"
+          description="Active parking spaces reported by the backend"
+          actions={
+            <Badge tone={occupancyPercent >= 85 ? 'warning' : 'success'} dot>
+              {occupancyPercent}% occupied
+            </Badge>
+          }
+        >
+          <div
+            className="h-2.5 w-full overflow-hidden rounded-full bg-brand-50"
+            role="progressbar"
+            aria-label="Occupied parking spaces"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={occupancyPercent}
+          >
+            <div
+              className="h-full rounded-full bg-brand-600 transition-[width]"
+              style={{ width: `${occupancyPercent}%` }}
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
+            <span>{formatCount(summary.occupiedSpaces)} occupied</span>
+            <span>{formatCount(summary.availableSpaces)} available</span>
+            <span>{formatCount(summary.totalCapacity)} total capacity</span>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Summary generated {formatDateTime(summary.generatedAt)} · Times shown in Africa/Nairobi.
+          </p>
+        </Card>
       )}
 
       <Card title="Report filters" description="Applied to revenue and occupancy reports only">
@@ -187,88 +315,17 @@ export function StaffDashboardPage() {
         )}
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <DashboardSection
-          title="Revenue over time"
-          description={`${formatCurrency(revenue?.totalRevenue, 'KES')} from ${formatCount(
-            revenue?.successfulPayments,
-          )} successful payments`}
-          loading={dashboard.revenue.isLoading}
-          error={dashboard.revenue.error}
-          onRetry={() => void dashboard.revenue.refetch()}
-          empty={!revenue?.buckets.length}
-          emptyTitle="No successful payments"
-          emptyMessage="There is no revenue to chart for the selected period."
-        >
-          <BarChart
-            data={(revenue?.buckets ?? []).map((bucket) => ({
-              label: bucket.period,
-              value: bucket.amount,
-            }))}
-            valueLabel="Revenue"
-            ariaLabel="Revenue by period from backend report"
-            formatValue={(value) => formatCurrency(value, 'KES')}
-            formatAxisValue={(value) => formatCount(value)}
-          />
-          {revenue && Object.keys(revenue.revenueByPaymentMethod).length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-              {Object.entries(revenue.revenueByPaymentMethod).map(([method, amount]) => (
-                <Badge key={method} tone="info">
-                  {PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]}:{' '}
-                  {formatCurrency(amount, 'KES')}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </DashboardSection>
-
-        <DashboardSection
-          title="Occupancy by lot"
-          description={`${formatCount(occupancy?.occupiedNow)} occupied of ${formatCount(
-            occupancy?.totalCapacity,
-          )} active spaces`}
-          loading={dashboard.occupancy.isLoading}
-          error={dashboard.occupancy.error}
-          onRetry={() => void dashboard.occupancy.refetch()}
-          empty={!occupancy?.lots.length}
-          emptyTitle="No parking lots"
-          emptyMessage="No lots are available for this occupancy report."
-        >
-          <BarChart
-            data={(occupancy?.lots ?? []).map((lot) => ({
-              label: lot.lotName,
-              value: lot.occupiedNow,
-            }))}
-            valueLabel="Occupied spaces"
-            ariaLabel="Occupied spaces by parking lot from backend report"
-            formatValue={(value) => `${formatCount(value)} spaces`}
-            formatAxisValue={(value) => formatCount(value)}
-            color="#0f766e"
-          />
-          <p className="mt-4 text-xs text-slate-500">
-            {formatCount(occupancy?.availableNow)} spaces currently available across active lots.
-          </p>
-        </DashboardSection>
-      </div>
-
-      <DashboardSection
-        title="Outstanding payments"
-        description="Sessions awaiting payment with a positive balance reported by the backend"
-        loading={dashboard.payments.isLoading}
-        error={dashboard.payments.error}
-        onRetry={() => void dashboard.payments.refetch()}
-        empty={!paymentReport?.outstanding.length}
-        emptyTitle="No outstanding payments"
-        emptyMessage="There are no sessions with an unpaid balance."
-        bodyClassName="p-0"
-      >
-        <DataTable
-          columns={outstandingColumns}
-          data={paymentReport?.outstanding ?? []}
-          getRowId={(row) => row.sessionId}
-          caption="Outstanding payment rows"
-        />
-      </DashboardSection>
+      {isAttendant ? (
+        <div className="space-y-6">
+          {outstandingSection}
+          {reportSections}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {reportSections}
+          {outstandingSection}
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <DashboardSection

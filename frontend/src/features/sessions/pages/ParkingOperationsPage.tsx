@@ -6,13 +6,14 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { SearchField } from '@/components/common/SearchField';
 import { Select } from '@/components/common/Select';
-import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
 import { sessionColumns } from '@/features/dashboard/components/dashboardColumns';
 import { VEHICLE_TYPE_LABELS } from '@/features/dashboard/utils/status';
 import { formatCount } from '@/lib/format';
 import { CarFront, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { OperationsSection, StateBoundary } from '../components/OperationsSection';
+import { SectionHeading, StepHeading } from '../components/SectionHeading';
 import { TicketCard } from '../components/TicketCard';
 import { useActiveSessions, ACTIVE_SESSION_PAGE_SIZE } from '../hooks/useActiveSessions';
 import { useCheckIn } from '../hooks/useCheckIn';
@@ -130,8 +131,8 @@ export function ParkingOperationsPage() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div className="space-y-6">
             <Card
-              title="1. Find a vehicle"
-              description="Registration search is performed by the backend. Vehicle type is confirmed from the registered record."
+              title={<StepHeading step={1}>Find a vehicle</StepHeading>}
+              description="Search registered vehicles by plate number. The vehicle type comes from the backend record."
               actions={
                 <Button
                   variant="secondary"
@@ -155,11 +156,14 @@ export function ParkingOperationsPage() {
                   maxLength={20}
                 />
                 {selectedVehicle && (
-                  <p className="mt-3 rounded-control bg-brand-50 px-3 py-2 text-xs text-brand-700">
-                    Selected: <span className="font-semibold">{selectedVehicle.plateNumber}</span> ·{' '}
-                    {VEHICLE_TYPE_LABELS[selectedVehicle.vehicleType]} · Owner{' '}
-                    {selectedVehicle.ownerId ?? 'unassigned'}
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-brand-50 px-3 py-2 text-xs text-brand-800">
+                    <Badge tone="info">Selected</Badge>
+                    <span className="font-semibold">{selectedVehicle.plateNumber}</span>
+                    <span>
+                      {VEHICLE_TYPE_LABELS[selectedVehicle.vehicleType]} · Owner{' '}
+                      {selectedVehicle.ownerId ?? 'unassigned'}
+                    </span>
+                  </div>
                 )}
                 {fieldErrors.vehicleId && (
                   <p role="alert" className="mt-3 text-xs font-medium text-danger-700">
@@ -168,8 +172,8 @@ export function ParkingOperationsPage() {
                 )}
               </div>
 
-              <DashboardSection
-                title="Vehicle results"
+              <StateBoundary
+                className="border-t border-border"
                 loading={vehicleSearch.list.isLoading}
                 error={vehicleSearch.list.error}
                 onRetry={() => void vehicleSearch.refetch()}
@@ -177,8 +181,6 @@ export function ParkingOperationsPage() {
                 emptyTitle="No vehicles found"
                 emptyMessage="Search by registration number, or register a new vehicle first."
                 skeletonRows={3}
-                bodyClassName="p-0"
-                className="rounded-none border-x-0 border-b-0 shadow-none"
               >
                 <ul className="divide-y divide-border">
                   {vehicleSearch.vehicles.map((vehicle) => {
@@ -216,12 +218,12 @@ export function ParkingOperationsPage() {
                     onPageChange={(page) => vehicleSearch.setPage(page - 1)}
                   />
                 )}
-              </DashboardSection>
+              </StateBoundary>
             </Card>
 
-            <DashboardSection
-              title="2. Select an active facility"
-              description="Inactive facilities are excluded because the backend rejects check-ins to them."
+            <OperationsSection
+              title={<StepHeading step={2}>Select an active facility</StepHeading>}
+              description="Only active facilities are listed; the backend rejects check-ins to inactive or full facilities."
               loading={lots.list.isLoading}
               error={lots.list.error}
               onRetry={() => void lots.refetch()}
@@ -249,12 +251,21 @@ export function ParkingOperationsPage() {
               {selectedLotId !== null && (
                 <div className="mt-4 rounded-control bg-surface-muted px-4 py-3 text-xs text-slate-600">
                   {lots.occupancy.isLoading ? (
-                    <p>Checking live capacity…</p>
+                    <p>Checking current capacity…</p>
                   ) : lots.occupancy.error ? (
-                    <p role="alert" className="text-danger-700">
-                      Live occupancy could not be loaded. The backend will still validate capacity
-                      at check-in.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p role="alert" className="text-danger-700">
+                        Current capacity could not be loaded. The backend will still validate
+                        capacity at check-in.
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void lots.occupancy.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
                   ) : lots.occupancy.data ? (
                     <div className="flex flex-wrap gap-x-5 gap-y-1">
                       <span>
@@ -279,11 +290,11 @@ export function ParkingOperationsPage() {
                   ) : null}
                 </div>
               )}
-            </DashboardSection>
+            </OperationsSection>
 
             <Card
-              title="3. Confirm check-in"
-              description="Entry time, attendant, currency, pricing and the QR ticket are generated by the backend."
+              title={<StepHeading step={3}>Confirm check-in</StepHeading>}
+              description="Review the selection, then let the backend create the session and QR ticket."
             >
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -345,9 +356,13 @@ export function ParkingOperationsPage() {
           </div>
 
           <div className="space-y-6">
-            <DashboardSection
-              title="Active sessions"
-              description="The ten most recent active or awaiting-payment sessions from the backend."
+            <OperationsSection
+              title={
+                <SectionHeading marker={<CarFront aria-hidden="true" className="h-4 w-4" />}>
+                  Current sessions
+                </SectionHeading>
+              }
+              description="Sessions returned by the backend on load and after a refresh or check-in. Nothing polls automatically."
               loading={activeSessions.list.isLoading}
               error={activeSessions.list.error}
               onRetry={() => void activeSessions.refetch()}
@@ -355,12 +370,19 @@ export function ParkingOperationsPage() {
               emptyTitle="No active sessions"
               emptyMessage="Checked-in vehicles will appear here until checkout is completed."
               actions={
-                <span className="inline-flex items-center gap-2 text-xs text-slate-500">
-                  <Badge tone="info" dot>
-                    Live
-                  </Badge>
-                  {formatCount(sessionTotal)} total
-                </span>
+                <>
+                  <Badge tone="neutral">On refresh</Badge>
+                  <span className="text-xs text-slate-500">{formatCount(sessionTotal)} total</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={activeSessions.list.isFetching && !activeSessions.list.isLoading}
+                    leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
+                    onClick={() => void activeSessions.refetch()}
+                  >
+                    Refresh
+                  </Button>
+                </>
               }
               bodyClassName="p-0"
             >
@@ -368,7 +390,7 @@ export function ParkingOperationsPage() {
                 columns={sessionColumns}
                 data={activeSessions.sessions}
                 getRowId={(row) => row.sessionId}
-                caption="Active parking sessions"
+                caption="Current parking sessions"
               />
               {sessionTotal > ACTIVE_SESSION_PAGE_SIZE && (
                 <Pagination
@@ -378,7 +400,7 @@ export function ParkingOperationsPage() {
                   onPageChange={(page) => activeSessions.setPage(page - 1)}
                 />
               )}
-            </DashboardSection>
+            </OperationsSection>
 
             <Card title="Check-in rules" description="Enforced by the backend, not by this form.">
               <ul className="space-y-2 text-sm text-slate-600">

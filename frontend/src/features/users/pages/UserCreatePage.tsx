@@ -1,3 +1,4 @@
+import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { getErrorMessages, getFieldErrors } from '@/lib/api/errors';
@@ -40,10 +41,17 @@ export function UserCreatePage() {
       <PageHeader
         eyebrow="User management"
         title="Create user"
-        description="Register an administrator, attendant or owner account through the backend."
+        description="Add an administrator, attendant or owner account through the backend."
       />
 
-      <Card title="Account details">
+      <Button variant="ghost" onClick={() => navigate('/users')}>
+        Back to users
+      </Button>
+
+      <Card
+        title="Account details"
+        description="Profile and access fields are validated before the request is sent."
+      >
         <UserForm
           mode="create"
           initialValues={emptyValues}

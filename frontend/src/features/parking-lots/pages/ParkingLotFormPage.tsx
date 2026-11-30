@@ -68,7 +68,7 @@ export function ParkingLotFormPage({ mode }: ParkingLotFormPageProps) {
   if (mode === 'edit' && lotId === null) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Edit parking facility" />
+        <PageHeader eyebrow="Parking lot management" title="Edit parking facility" />
         <Card title="Invalid facility">
           <p className="text-sm text-slate-600">That parking facility link is not valid.</p>
           <Button className="mt-4" onClick={() => navigate('/parking-lots')}>
@@ -100,13 +100,19 @@ export function ParkingLotFormPage({ mode }: ParkingLotFormPageProps) {
       />
 
       {mode === 'create' ? (
-        <Card title="Facility details">{form}</Card>
+        <Card title="Facility details" description="Name, location, capacity and status">
+          {form}
+        </Card>
       ) : (
         <DashboardSection
           title="Facility details"
+          description="Name, location, capacity and status"
           loading={detail.detail.isLoading}
           error={detail.detail.error}
           onRetry={() => void detail.detail.refetch()}
+          empty={!initialValues}
+          emptyTitle="Facility not found"
+          emptyMessage="No facility record was returned for this link."
         >
           {initialValues ? form : null}
         </DashboardSection>

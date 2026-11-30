@@ -4,10 +4,11 @@ import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
+import { DashboardStats } from '@/features/dashboard/components/DashboardStats';
 import { humanizeStatus } from '@/features/dashboard/utils/status';
 import { ROLE_LABELS } from '@/lib/auth/roles';
 import { formatCount, formatDateTime } from '@/lib/format';
-import { Plus, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Plus, Power, RefreshCw, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { USER_PAGE_SIZE } from '../services/userService';
@@ -55,14 +56,39 @@ export function UsersPage() {
     },
   ];
 
-  const total = users.data?.total ?? 0;
+  const total = users.data?.total;
+  const activeOnPage = users.data ? items.filter((item) => item.status === 'ACTIVE').length : null;
+  const inactiveOnPage = users.data ? items.length - (activeOnPage ?? 0) : null;
+
+  const stats = [
+    {
+      label: 'Total users',
+      value: formatCount(total),
+      hint: 'Accounts reported by the backend',
+      icon: Users,
+      tone: 'success' as const,
+    },
+    {
+      label: 'Active on this page',
+      value: formatCount(activeOnPage),
+      hint: `Of ${formatCount(items.length)} rows shown`,
+      icon: CheckCircle2,
+      tone: 'success' as const,
+    },
+    {
+      label: 'Inactive on this page',
+      value: formatCount(inactiveOnPage),
+      hint: 'Current page only',
+      icon: Power,
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Management"
         title="Users"
-        description="Admin-only user management backed by the real backend user endpoints."
+        description="Admin-only accounts reported by the backend user endpoints."
         actions={
           <>
             <Button
@@ -83,6 +109,13 @@ export function UsersPage() {
         }
       />
 
+      <DashboardStats
+        stats={stats}
+        loading={users.isLoading}
+        error={undefined}
+        onRetry={() => void users.refetch()}
+      />
+
       <DashboardSection
         title="User accounts"
         description={`${formatCount(total)} users reported by the backend`}
@@ -91,11 +124,11 @@ export function UsersPage() {
         onRetry={() => void users.refetch()}
         empty={users.isSuccess && items.length === 0}
         emptyTitle="No users found"
-        emptyMessage="The backend did not return any user accounts."
+        emptyMessage="The backend did not return any user accounts for this page."
         bodyClassName="p-0"
       >
         <DataTable columns={columns} data={items} getRowId={(row) => row.userId} caption="Users" />
-        {total > USER_PAGE_SIZE && (
+        {total !== undefined && total > USER_PAGE_SIZE && (
           <Pagination
             page={page + 1}
             pageSize={USER_PAGE_SIZE}

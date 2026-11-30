@@ -4,7 +4,9 @@ React + TypeScript + Vite frontend for the Automated Parking Management and Paym
 
 ## Login visual asset
 
-The split-screen sign-in page uses `src/assets/parking-facility.jpg`, a locally stored 1600 × 2400 copy of Pexels photo 9702346 by Matheus Bertelli, “Rows of modern cars parked in a well-lit indoor parking garage, showcasing diverse models.” Source: https://www.pexels.com/photo/cars-parked-on-parking-lot-9702346/. The photograph is used under the Pexels License (https://www.pexels.com/license/), which does not require attribution; the source is recorded here for provenance. No remote image request is made at runtime.
+The split-screen sign-in page uses `src/assets/parking-facility.jpg`, a locally stored 1600 × 2400 copy of Pexels photo 34746480, “Modern Concrete Parking Structure Under Clear Sky”, by Stephen Leonardi. Source: https://www.pexels.com/photo/modern-concrete-parking-structure-under-clear-sky-34746480/. Downloaded from `https://images.pexels.com/photos/34746480/pexels-photo-34746480.jpeg?auto=compress&cs=tinysrgb&w=1600` on 2026-11-30; SHA-256 `0E26CA4065AB9385510CE57A9052F50485C1159FF1B5B5DAA1DF365B09561BF9`. The photograph is used under the Pexels License (https://www.pexels.com/license/), which permits commercial website/app use and modification and does not require attribution; the source and creator are recorded here for provenance. The source description identifies a minimalistic modern parking garage with strong architectural lines, and OCR of the downloaded copy found no readable text, phone numbers or brand names. No remote image request is made at runtime.
+
+Pexels photo 14002092 by Luis Quintero (SHA-256 `4B3D15A60C9985D9703286D7BEC1E9C10C367B78502A67D878253203F7C21221`) was retired after visual review judged the underground scene to be the wrong subject with a poor login crop. Pexels photo 31595980 by Abdalkafi Alkurdi (SHA-256 `D679DFDB8BBC0DD6FC36EA5A3CAE0E3397AFE6B73E4E4631A98961E9451AC0E5`) was retired after review found a small poster with visible phone numbers in the image; OCR had not detected it, so visual review is required in addition to text scanning. Pexels photo 9702346 by Matheus Bertelli (SHA-256 `DF4E2550A0FEFFA1CF0E493C4B2ED4B32FF14F6B7CEC0FF9B37D137AC46BCDFC`) was retired earlier because visible third-party branding was reported. Pexels permits the copyright use but does not clear depicted trademarks, signage or implied endorsement (https://www.pexels.com/terms-of-service/), so a cleaner, text-free and unmistakably parking-focused photograph was selected instead.
 
 Login screenshots captured from the running dev server with headless Chrome:
 
@@ -65,7 +67,7 @@ Login screenshots captured from the running dev server with headless Chrome:
 
 ### Phase 6 — parking operations, check-in and QR tickets
 
-- Staff-only `/operations` page with backend vehicle search and selection, active-facility selection, persisted vehicle-type confirmation and live occupancy display.
+- Staff-only `/operations` page with backend vehicle search and selection, active-facility selection, persisted vehicle-type confirmation, and current occupancy with manual refresh and retry.
 - Check-in uses only the backend `CheckInRequest` fields (`vehicleId`, `lotId`); the backend creates the session, applies pricing and returns the QR ticket.
 - Backend error codes for duplicate sessions, full or inactive facilities, missing pricing and missing records are mapped to clear operator guidance.
 - Active session table backed by `/sessions/active` with backend pagination and refresh after successful check-in.
@@ -144,6 +146,11 @@ UI/QA refinements in this phase:
 - User status changes now require an accessible confirmation step before calling the backend.
 - Added route-level code splitting so heavy feature pages, including the Recharts-backed staff dashboard, are loaded on demand.
 - Verified modal Escape handling and focus restoration, disabled-button loading behavior, responsive table overflow, captions, empty states and explicit loading/error UI.
+- Extended the approved login identity app-wide through shared forest/emerald tokens, exact product copy in the authenticated shell, role-aware navigation groups and a forest-green chart palette.
+- Reworked the staff, attendant and owner dashboards plus every supported module to share consistent headers, cards, badges, tables, metric rows, and loading/empty/error/retry states.
+- Replaced the reported branded login photograph with a documented, parking-focused facility asset and corrected its alt text.
+- Added global reduced-motion support, keyboard-navigable profile menus, breadcrumbs for detail routes, and regression tests for shell navigation, menus, breadcrumbs and modal focus.
+- Reworded refresh-only data as “current” or “on refresh”, added per-facility occupancy retry, and removed duplicate status/error presentation.
 - Confirmed no credentials or tokens are stored in source or logged; `.env.example` contains only the same-origin API path and development proxy target.
 
 Pricing-rule management, CSV/PDF export, audit logs, system settings, deposit polling, refunds and password storage remain intentionally absent because they are outside the implemented backend workflow or unsupported by its API. An authenticated live browser smoke test still requires the backend database and JWT runtime; it was not simulated with fake data.
@@ -189,12 +196,12 @@ The backend must be running separately with its required database and JWT enviro
 
 ## Verification
 
-Login redesign verification (final):
+Final UI/UX verification:
 
 - `npm run typecheck`, `npm run lint` and `npm run format:check` pass against the final files.
-- `npm test -- --reporter=verbose` passes: 33 test files, 170 tests. The login suite covers no initial validation or registration link, validation clearing, password visibility, backend and network errors, duplicate submission prevention, and successful role-based landing.
-- `npm run build` passes without the chunk-size warning. Initial JavaScript is 327.51 kB / 106.72 kB gzip; the lazy login chunk is 118.41 kB / 36.58 kB gzip, its scoped CSS is 5.15 kB / 1.66 kB gzip, and the local parking photograph is emitted as a 565.22 kB asset. The Recharts-backed staff dashboard remains a 414.95 kB / 118.47 kB gzip on-demand chunk.
-- Browser QA on `/login` found no console errors, confirmed the local image loaded, and captured the desktop, tablet and mobile screenshots listed above.
+- `npm test -- --reporter=dot` passes: 35 test files, 173 tests. Coverage includes the login flow, shell navigation, profile-menu keyboard behaviour, breadcrumbs, modal focus restoration, and all existing feature suites.
+- `npm run build` passes without the chunk-size warning. Initial JavaScript is 329.07 kB / 107.26 kB gzip; the lazy login chunk is 118.38 kB / 36.57 kB gzip, its scoped CSS is 5.15 kB / 1.66 kB gzip, and the local parking photograph is emitted as a 483.39 kB asset. The Recharts-backed staff dashboard remains a 416.10 kB / 118.67 kB gzip on-demand chunk.
+- Browser QA on `/login` found no console errors, confirmed the local 1600 × 2400 image loaded with the updated alt text, found no horizontal overflow, and regenerated the desktop, tablet and mobile screenshots listed above at their exact viewport sizes. The sign-in card was measured inside each viewport and visually confirmed unclipped.
 - `git diff --check` passes (line-ending warnings only) and `git status --short -- backend` is empty.
 
 An authenticated live browser smoke test still requires the backend database and JWT runtime to be configured in this environment; no mock login or fake data was used.

@@ -8,9 +8,15 @@ export default {
         brand: {
           50: 'rgb(var(--color-brand-50) / <alpha-value>)',
           100: 'rgb(var(--color-brand-100) / <alpha-value>)',
+          200: 'rgb(var(--color-brand-200) / <alpha-value>)',
+          300: 'rgb(var(--color-brand-300) / <alpha-value>)',
+          400: 'rgb(var(--color-brand-400) / <alpha-value>)',
           500: 'rgb(var(--color-brand-500) / <alpha-value>)',
           600: 'rgb(var(--color-brand-600) / <alpha-value>)',
           700: 'rgb(var(--color-brand-700) / <alpha-value>)',
+          800: 'rgb(var(--color-brand-800) / <alpha-value>)',
+          900: 'rgb(var(--color-brand-900) / <alpha-value>)',
+          950: 'rgb(var(--color-brand-950) / <alpha-value>)',
         },
         ink: {
           800: 'rgb(var(--color-ink-800) / <alpha-value>)',
@@ -54,8 +60,8 @@ export default {
         eyebrow: ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.16em', fontWeight: '700' }],
       },
       borderRadius: {
-        control: '0.625rem',
-        card: '0.875rem',
+        control: '0.75rem',
+        card: '1rem',
       },
       boxShadow: {
         card: '0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04)',

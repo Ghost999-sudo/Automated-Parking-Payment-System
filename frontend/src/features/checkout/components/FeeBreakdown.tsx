@@ -1,8 +1,9 @@
+import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { humanizeStatus, SESSION_STATUS_TONES } from '@/features/dashboard/utils/status';
-import { Badge } from '@/components/common/Badge';
 import { formatCount, formatCurrency, formatDateTime } from '@/lib/format';
+import { CreditCard } from 'lucide-react';
 import type { CheckoutQuoteResponse, OutstandingPaymentResponse } from '../types';
 
 export interface FeeBreakdownProps {
@@ -34,9 +35,12 @@ export function FeeBreakdown({
       title="Backend fee breakdown"
       description={`Calculated at ${formatDateTime(quote.quotedAt)} using the session pricing snapshot.`}
       actions={
-        <Badge tone={SESSION_STATUS_TONES[quote.sessionStatus]} dot>
-          {humanizeStatus(quote.sessionStatus)}
-        </Badge>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Badge tone="success">Backend calculated</Badge>
+          <Badge tone={SESSION_STATUS_TONES[quote.sessionStatus]} dot>
+            {humanizeStatus(quote.sessionStatus)}
+          </Badge>
+        </div>
       }
     >
       <dl>
@@ -51,10 +55,22 @@ export function FeeBreakdown({
         />
         <Row label="Billable units" value={formatCount(quote.billableUnits)} />
         <Row label="Hourly rate" value={formatCurrency(quote.hourlyRate, quote.currency)} />
-        <Row label="Quoted fee" value={`${formatCurrency(quote.quotedFee, quote.currency)}`} />
       </dl>
 
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-brand-100 bg-brand-50 px-4 py-3">
+        <div className="flex items-center gap-2 text-brand-700">
+          <CreditCard aria-hidden="true" className="h-4 w-4" />
+          <span className="text-xs font-semibold uppercase tracking-wide">Quoted fee</span>
+        </div>
+        <p className="text-xl font-semibold tracking-tight text-brand-800">
+          {formatCurrency(quote.quotedFee, quote.currency)}
+        </p>
+      </div>
+
       <div className="mt-4 rounded-control bg-surface-muted px-4 py-3">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Backend payment report
+        </p>
         {outstandingLoading ? (
           <p className="text-sm text-slate-600">Loading backend outstanding balance…</p>
         ) : outstandingErrorMessage ? (

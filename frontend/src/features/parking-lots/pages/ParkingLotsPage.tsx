@@ -44,10 +44,26 @@ export function ParkingLotsPage() {
       id: 'occupied',
       header: 'Occupied',
       cell: (row) => {
-        const index = facilities.lots.findIndex((lot) => lot.lotId === row.lotId);
-        const query = facilities.occupancyQueries[index];
+        const query = facilities.occupancyQueryByLot.get(row.lotId);
+        if (query?.error) {
+          return (
+            <div className="flex items-center gap-2">
+              <span className="text-danger-700">Unavailable</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<RefreshCw aria-hidden="true" className="h-4 w-4" />}
+                loading={query.isFetching}
+                aria-label={`Retry occupancy for ${row.lotName}`}
+                title="Retry occupancy"
+                onClick={() => void query.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          );
+        }
         if (query?.isLoading) return <Skeleton className="h-4 w-10" />;
-        if (query?.error) return <span className="text-danger-700">Unavailable</span>;
         return formatCount(facilities.occupancyByLot.get(row.lotId)?.occupiedSpaces);
       },
     },
@@ -55,6 +71,8 @@ export function ParkingLotsPage() {
       id: 'available',
       header: 'Available',
       cell: (row) => {
+        const query = facilities.occupancyQueryByLot.get(row.lotId);
+        if (query?.isLoading) return <Skeleton className="h-4 w-10" />;
         const occupancy = facilities.occupancyByLot.get(row.lotId);
         return occupancy ? (
           <span

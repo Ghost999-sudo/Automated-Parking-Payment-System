@@ -1,4 +1,5 @@
 # AUTOMATED PARKING MANAGEMENT AND PAYMENT SYSTEM
+
 ## Frontend Development Documentation
 
 **Frontend:** React.js + Vite  
@@ -24,22 +25,22 @@ The frontend must communicate with the existing Spring Boot backend through docu
 
 ### 1.2 Technology Stack
 
-| Area | Technology |
-|---|---|
-| UI framework | React.js |
-| Build tool | Vite |
-| Language | JavaScript initially, with TypeScript considered if approved before setup |
-| Styling | Tailwind CSS |
-| Routing | React Router |
-| API communication | Axios |
-| Server state | TanStack Query |
-| Form management | React Hook Form |
-| Validation | Zod |
-| Icons | Lucide React |
-| Notifications | Toast notification library |
-| Charts | Recharts |
-| QR display | Suitable React QR code library |
-| Testing | Vitest and React Testing Library |
+| Area              | Technology                                                                |
+| ----------------- | ------------------------------------------------------------------------- |
+| UI framework      | React.js                                                                  |
+| Build tool        | Vite                                                                      |
+| Language          | JavaScript initially, with TypeScript considered if approved before setup |
+| Styling           | Tailwind CSS                                                              |
+| Routing           | React Router                                                              |
+| API communication | Axios                                                                     |
+| Server state      | TanStack Query                                                            |
+| Form management   | React Hook Form                                                           |
+| Validation        | Zod                                                                       |
+| Icons             | Lucide React                                                              |
+| Notifications     | Toast notification library                                                |
+| Charts            | Recharts                                                                  |
+| QR display        | Suitable React QR code library                                            |
+| Testing           | Vitest and React Testing Library                                          |
 
 The selected libraries must be compatible with one another and should not be installed redundantly.
 
@@ -50,6 +51,7 @@ Use a modular React application with clear separation of responsibilities.
 Suggested structure:
 
 frontend/
+
 - public/
 - src/
   - app/
@@ -119,9 +121,11 @@ Role-based navigation is not a substitute for backend authorization. The backend
 ## PHASE 1: FRONTEND ENVIRONMENT AND PROJECT FOUNDATION
 
 ### Objective
+
 Create a clean, maintainable React application and establish the technical foundation for all subsequent development.
 
 ### Tasks
+
 1. Inspect the existing project directory.
 2. Confirm whether the frontend folder already contains a Vite application.
 3. Initialize React with Vite if required.
@@ -144,6 +148,7 @@ VITE_API_BASE_URL=http://localhost:8080/api/v1
 Do not commit actual secrets or private credentials.
 
 ### Deliverables
+
 - Functional Vite application.
 - Organized project structure.
 - Configured styling system.
@@ -152,6 +157,7 @@ Do not commit actual secrets or private credentials.
 - Working development server.
 
 ### Completion criteria
+
 - Frontend starts successfully.
 - No dependency or build errors.
 - Application can communicate with the backend.
@@ -162,12 +168,15 @@ Do not commit actual secrets or private credentials.
 ## PHASE 2: DESIGN SYSTEM, APPLICATION LAYOUT AND NAVIGATION
 
 ### Objective
+
 Create the visual identity and reusable application interface before implementing individual business features.
 
 ### Design direction
+
 Develop a premium, modern SaaS parking management dashboard.
 
 The design should communicate:
+
 - Reliability.
 - Operational efficiency.
 - Security.
@@ -177,6 +186,7 @@ The design should communicate:
 Avoid generic dashboard designs, excessive gradients, unnecessary decorative elements and overcrowded interfaces.
 
 ### Main layout components
+
 1. Application sidebar.
 2. Top navigation bar.
 3. Main content area.
@@ -189,7 +199,9 @@ Avoid generic dashboard designs, excessive gradients, unnecessary decorative ele
 10. Responsive mobile navigation.
 
 ### Design system
+
 Define:
+
 - Primary and secondary colors.
 - Background and surface colors.
 - Typography scale.
@@ -204,43 +216,48 @@ Define:
 - Modal and dropdown styles.
 - Responsive breakpoints.
 
-### Suggested visual direction
-Use a refined navy/charcoal foundation with a controlled blue accent, neutral surfaces and clear status colors.
+### Approved visual direction
+
+Use the login page as the source of truth: deep forest green, emerald primary actions, white and light-green neutral surfaces, restrained borders, subtle shadows and dark green-black typography. The product identity is exactly “Automated Parking System” and “Parking Management Platform”.
 
 Use green for successful operations, amber for pending or warning states and red for errors or destructive actions. Do not communicate status through color alone.
 
-### Navigation structure
+### Implemented navigation structure
 
 ADMIN:
-- Dashboard
-- Parking Operations
-- Parking Lots
-- Vehicles
-- Pricing
-- Payments
-- Wallets
-- Users
-- Reports
-- Settings, only if supported by the backend
-- Audit Logs, only if supported by the backend
 
-ATTENDANT:
 - Dashboard
 - Parking Operations
 - Vehicles
 - Tickets
+- Checkout
+- Parking Lots
+- Users
 - Payments
+- Reports
+
+ATTENDANT:
+
+- Dashboard
+- Parking Operations
+- Vehicles
+- Tickets
+- Checkout
+- Parking Lots (view only)
+- Payments
+- Reports
 
 OWNER:
-- My Dashboard
-- My Vehicles
-- My Parking Sessions
-- My Payments
-- My Wallet, if supported
 
-The actual navigation must reflect backend permissions and available endpoints.
+- My Dashboard
+- Vehicles
+- Payments
+- My Wallet
+
+The actual navigation reflects backend permissions and available endpoints. Pricing rules, wallets for staff, settings, audit logs, exports, refunds and public registration are intentionally absent.
 
 ### Deliverables
+
 - Complete application shell.
 - Responsive navigation.
 - Design tokens and component styles.
@@ -248,6 +265,7 @@ The actual navigation must reflect backend permissions and available endpoints.
 - Role-aware navigation.
 
 ### Completion criteria
+
 - Layout works on desktop, tablet and mobile.
 - Navigation is consistent.
 - Reusable components follow one visual language.
@@ -258,9 +276,11 @@ The actual navigation must reflect backend permissions and available endpoints.
 ## PHASE 3: AUTHENTICATION AND ROLE-BASED ACCESS
 
 ### Objective
+
 Implement secure login and role-aware access using the existing backend authentication mechanism.
 
 ### Tasks
+
 1. Create the login page.
 2. Integrate the backend login endpoint.
 3. Implement authentication state management.
@@ -273,6 +293,7 @@ Implement secure login and role-aware access using the existing backend authenti
 10. Redirect users to their permitted landing page.
 
 ### Security requirements
+
 - Never store passwords in frontend storage.
 - Never hardcode credentials.
 - Never trust frontend role checks as authorization.
@@ -282,6 +303,7 @@ Implement secure login and role-aware access using the existing backend authenti
 - Handle unauthorized and forbidden API responses appropriately.
 
 ### Deliverables
+
 - Login interface.
 - Authentication service.
 - Authentication context or equivalent state solution.
@@ -290,6 +312,7 @@ Implement secure login and role-aware access using the existing backend authenti
 - Logout functionality.
 
 ### Completion criteria
+
 - Valid credentials authenticate successfully.
 - Invalid credentials produce clear feedback.
 - Protected pages require authentication.
@@ -301,10 +324,13 @@ Implement secure login and role-aware access using the existing backend authenti
 ## PHASE 4: DASHBOARD AND PARKING OVERVIEW
 
 ### Objective
+
 Build an informative dashboard that provides an immediate overview of parking operations.
 
 ### ADMIN dashboard
+
 Display available information supported by the backend, such as:
+
 - Total parking capacity.
 - Occupied spaces.
 - Available spaces.
@@ -316,7 +342,9 @@ Display available information supported by the backend, such as:
 - Operational charts.
 
 ### ATTENDANT dashboard
+
 Prioritize:
+
 - Quick vehicle check-in.
 - Active parking sessions.
 - Available capacity.
@@ -325,7 +353,9 @@ Prioritize:
 - Quick operational actions.
 
 ### OWNER dashboard
+
 Display permitted personal information:
+
 - Registered vehicles.
 - Active parking sessions.
 - Recent parking history.
@@ -333,6 +363,7 @@ Display permitted personal information:
 - Wallet balance, if supported.
 
 ### UI requirements
+
 - KPI cards.
 - Clear charts.
 - Recent activity tables.
@@ -345,6 +376,7 @@ Display permitted personal information:
 Do not create fabricated statistics. Use actual backend responses.
 
 ### Deliverables
+
 - Role-specific dashboards.
 - Data visualization components.
 - Summary cards.
@@ -352,6 +384,7 @@ Do not create fabricated statistics. Use actual backend responses.
 - API integrations.
 
 ### Completion criteria
+
 - Dashboard data is loaded from the backend.
 - Each role sees appropriate information.
 - Charts display accurate data.
@@ -362,10 +395,13 @@ Do not create fabricated statistics. Use actual backend responses.
 ## PHASE 5: VEHICLE AND PARKING LOT MANAGEMENT
 
 ### Objective
+
 Provide interfaces for managing vehicles and parking facilities.
 
 ### Vehicle management
+
 Features:
+
 - Register a vehicle.
 - View vehicle records.
 - Search by registration number.
@@ -376,7 +412,9 @@ Features:
 - Display relevant parking history.
 
 ### Parking lot management
+
 ADMIN features:
+
 - Create parking facilities.
 - View parking facilities.
 - Edit facility information.
@@ -385,6 +423,7 @@ ADMIN features:
 - View associated parking activity.
 
 ### Validation
+
 - Vehicle registration numbers must be validated.
 - Required fields must be enforced.
 - Duplicate registration errors must be displayed clearly.
@@ -392,6 +431,7 @@ ADMIN features:
 - Do not permit frontend actions that contradict backend restrictions.
 
 ### Deliverables
+
 - Vehicle management pages.
 - Parking lot management pages.
 - Reusable search and filtering components.
@@ -399,6 +439,7 @@ ADMIN features:
 - Detail views.
 
 ### Completion criteria
+
 - Vehicle CRUD operations work through the API.
 - Parking lot operations work through the API.
 - Validation errors are handled correctly.
@@ -409,9 +450,11 @@ ADMIN features:
 ## PHASE 6: PARKING OPERATIONS, CHECK-IN AND QR TICKETS
 
 ### Objective
+
 Implement the primary parking workflow: vehicle check-in, parking session creation and ticket issuance.
 
 ### Check-in workflow
+
 1. Attendant opens Parking Operations.
 2. Attendant searches for an existing vehicle or registers a new vehicle.
 3. Attendant selects the relevant parking facility.
@@ -422,7 +465,9 @@ Implement the primary parking workflow: vehicle check-in, parking session creati
 8. Frontend displays the ticket.
 
 ### QR ticket interface
+
 Display:
+
 - QR code.
 - Ticket reference or permitted identifier.
 - Vehicle registration number.
@@ -434,6 +479,7 @@ Display:
 Provide an option to print or download the ticket if supported by the implementation.
 
 ### Important rules
+
 - QR tokens are sensitive bearer credentials.
 - Do not store plaintext QR tokens unnecessarily.
 - Do not invent QR expiration rules; the backend currently has no time-based ticket expiry.
@@ -442,6 +488,7 @@ Provide an option to print or download the ticket if supported by the implementa
 - Prevent accidental duplicate check-ins through clear UI feedback.
 
 ### Deliverables
+
 - Parking operations page.
 - Check-in form.
 - Vehicle search and selection.
@@ -450,6 +497,7 @@ Provide an option to print or download the ticket if supported by the implementa
 - Active session table.
 
 ### Completion criteria
+
 - A vehicle can be checked in successfully.
 - A valid QR ticket is displayed.
 - Duplicate active sessions are handled correctly.
@@ -460,9 +508,11 @@ Provide an option to print or download the ticket if supported by the implementa
 ## PHASE 7: CHECKOUT, FEE ESTIMATION AND PAYMENT PROCESSING
 
 ### Objective
+
 Implement the complete parking checkout and payment workflow.
 
 ### Checkout workflow
+
 1. Attendant searches for or scans a valid parking ticket.
 2. Frontend retrieves the relevant parking session.
 3. Frontend requests the estimated parking fee.
@@ -473,6 +523,7 @@ Implement the complete parking checkout and payment workflow.
 8. Once payment requirements are satisfied, the session is completed through the backend workflow.
 
 ### Payment methods
+
 - M-Pesa.
 - Prepaid wallet.
 - Cash/manual payment.
@@ -480,7 +531,9 @@ Implement the complete parking checkout and payment workflow.
 Only display methods that are supported and available for the current user and workflow.
 
 ### Fee breakdown
+
 Display relevant backend-calculated information:
+
 - Entry time.
 - Checkout or quote time.
 - Grace period.
@@ -491,6 +544,7 @@ Display relevant backend-calculated information:
 - Outstanding balance, if supported.
 
 ### Payment states
+
 - Initiated.
 - Pending.
 - Successful.
@@ -500,6 +554,7 @@ Display relevant backend-calculated information:
 The UI must not treat an initiated or pending payment as successful.
 
 ### M-Pesa requirements
+
 - Follow the backend's actual Daraja initiation and callback workflow.
 - Clearly communicate that payment is pending while awaiting confirmation.
 - Refresh or poll status only according to an appropriate backend-supported mechanism.
@@ -507,6 +562,7 @@ The UI must not treat an initiated or pending payment as successful.
 - Provide clear failure and retry feedback without creating accidental duplicate payments.
 
 ### Deliverables
+
 - Checkout interface.
 - Fee estimation display.
 - Payment method selection.
@@ -515,6 +571,7 @@ The UI must not treat an initiated or pending payment as successful.
 - Session completion interface.
 
 ### Completion criteria
+
 - Fee estimates match backend calculations.
 - Successful payments are reflected accurately.
 - Pending payments remain pending until confirmed.
@@ -526,9 +583,11 @@ The UI must not treat an initiated or pending payment as successful.
 ## PHASE 8: WALLET AND PAYMENT HISTORY
 
 ### Objective
+
 Provide interfaces for prepaid wallet operations and payment record management.
 
 ### Wallet features
+
 - View wallet balance.
 - View wallet transactions.
 - Initiate supported deposits.
@@ -537,19 +596,24 @@ Provide interfaces for prepaid wallet operations and payment record management.
 - View refunds if a refund workflow is later implemented.
 
 ### Payment management
+
 ADMIN:
+
 - View payment records.
 - Search by payment reference.
 - Filter by status, method and date where supported.
 - View payment details.
 
 ATTENDANT:
+
 - View relevant payment activity permitted by the backend.
 
 OWNER:
+
 - View personal payments and wallet information.
 
 ### Important requirements
+
 - Display monetary values using KES.
 - Format amounts consistently to two decimal places.
 - Distinguish pending, successful and failed deposits.
@@ -557,6 +621,7 @@ OWNER:
 - Do not assume refunds are available; the current backend scope does not include a completed refund API.
 
 ### Deliverables
+
 - Wallet pages.
 - Transaction history.
 - Payment history.
@@ -564,6 +629,7 @@ OWNER:
 - Search and filtering interfaces.
 
 ### Completion criteria
+
 - Wallet information matches backend records.
 - Payment history is accurate.
 - Transactions are displayed with clear statuses.
@@ -574,10 +640,13 @@ OWNER:
 ## PHASE 9: REPORTS AND USER MANAGEMENT
 
 ### Objective
+
 Provide administrative tools for monitoring system performance and managing authorized users.
 
 ### Reports
+
 Where supported by the backend:
+
 - Revenue reports.
 - Parking session reports.
 - Occupancy reports.
@@ -590,7 +659,9 @@ Provide appropriate filtering and data visualization.
 CSV and PDF exports are deferred unless export endpoints or a separately approved frontend export implementation are introduced.
 
 ### User management
+
 ADMIN:
+
 - View users.
 - Register users.
 - Update permitted user information.
@@ -599,11 +670,13 @@ ADMIN:
 - View user details.
 
 ### Audit and system settings
+
 Only implement interfaces when the corresponding backend functionality exists.
 
 The existing backend documentation identifies system settings management and audit-log reading as limitations. Do not create nonfunctional screens pretending these operations are supported.
 
 ### Deliverables
+
 - Reports dashboard.
 - Report filters.
 - User management pages.
@@ -611,6 +684,7 @@ The existing backend documentation identifies system settings management and aud
 - Permission-aware actions.
 
 ### Completion criteria
+
 - Reports display backend-derived information.
 - User operations follow backend restrictions.
 - Filters work correctly.
@@ -621,9 +695,11 @@ The existing backend documentation identifies system settings management and aud
 ## PHASE 10: INTEGRATION TESTING, QUALITY ASSURANCE AND REFINEMENT
 
 ### Objective
+
 Verify that the frontend and backend work together reliably and that the application is ready for demonstration and further deployment preparation.
 
 ### Functional testing
+
 Test the following complete workflows:
 
 1. ADMIN login.
@@ -648,6 +724,7 @@ Test the following complete workflows:
 Only test workflows that are implemented and supported by the backend.
 
 ### UI/UX quality assurance
+
 - Test desktop, tablet and mobile layouts.
 - Check consistent spacing and typography.
 - Verify navigation.
@@ -663,6 +740,7 @@ Only test workflows that are implemented and supported by the backend.
 - Remove dead buttons and placeholder links.
 
 ### Technical quality assurance
+
 - Resolve browser console errors.
 - Resolve build warnings where practical.
 - Check API error handling.
@@ -674,6 +752,7 @@ Only test workflows that are implemented and supported by the backend.
 - Run a production build.
 
 ### Deliverables
+
 - Integrated frontend.
 - Functional test report.
 - UI/UX quality report.
@@ -682,6 +761,7 @@ Only test workflows that are implemented and supported by the backend.
 - Updated frontend documentation.
 
 ### Completion criteria
+
 - All implemented workflows pass testing.
 - No critical UI or integration defects remain.
 - The frontend builds successfully.

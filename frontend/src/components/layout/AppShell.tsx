@@ -37,7 +37,7 @@ export function AppShell({ user, title, breadcrumbs, children }: AppShellProps) 
           title="Navigation"
           side="left"
           showClose={false}
-          className="w-80 max-w-[85vw] border-0 bg-ink-950 p-0 text-slate-200"
+          className="w-80 max-w-[85vw] border-0 bg-brand-950 p-0 text-brand-100"
         >
           <SidebarContent user={user} onNavigate={() => setMobileNavOpen(false)} />
         </Drawer>

@@ -114,7 +114,7 @@ export function LoginPage() {
         <img
           className="login-visual__image"
           src={parkingFacilityImage}
-          alt="Well-lit parking garage with marked bays and parked vehicles"
+          alt="Modern multi-level concrete parking structure under a clear sky"
         />
         <div className="login-visual__overlay" aria-hidden="true" />
 
