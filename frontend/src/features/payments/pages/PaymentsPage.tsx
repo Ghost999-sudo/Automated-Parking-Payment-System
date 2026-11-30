@@ -66,7 +66,7 @@ export function PaymentsPage() {
     () => ({ sessionId, status: statusFilter, sort, page }),
     [sessionId, statusFilter, sort, page],
   );
-  const { payments, items } = usePayments(filters);
+  const { payments, items } = usePayments(filters, !sessionInvalid);
 
   const [reportFrom, setReportFrom] = useState('');
   const [reportTo, setReportTo] = useState('');

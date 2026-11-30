@@ -1,7 +1,6 @@
 import { Breadcrumb, type BreadcrumbItem } from '@/components/common/Breadcrumb';
 import { IconButton } from '@/components/common/IconButton';
 import { Menu } from 'lucide-react';
-import { NotificationsMenu } from './NotificationsMenu';
 import { ProfileMenu } from './ProfileMenu';
 import type { ShellUser } from './types';
 
@@ -34,7 +33,6 @@ export function Topbar({ user, title, breadcrumbs, onOpenMobileNav }: TopbarProp
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
-        <NotificationsMenu />
         <ProfileMenu user={user} />
       </div>
     </header>

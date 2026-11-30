@@ -43,7 +43,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           type={type}
           className={cn(
             'h-10 w-full rounded-control border border-border bg-surface px-3 text-sm text-ink-900',
-            'placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20',
+            'placeholder:text-slate-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20',
             'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-slate-500',
             leadingIcon ? 'pl-9' : null,
             error && 'border-danger-600 focus:border-danger-600 focus:ring-danger-600/20',

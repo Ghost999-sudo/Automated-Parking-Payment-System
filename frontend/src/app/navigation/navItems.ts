@@ -4,7 +4,6 @@ import {
   CreditCard,
   LayoutDashboard,
   Palette,
-  Tag,
   Ticket,
   Users,
   Wallet,
@@ -24,8 +23,6 @@ export interface NavItem {
   roles: readonly UserRole[];
   icon: LucideIcon;
   group: NavigationGroup;
-  available: boolean;
-  phase?: string;
 }
 
 const allRoles: readonly UserRole[] = ['ADMIN', 'ATTENDANT', 'OWNER'];
@@ -39,7 +36,6 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: LayoutDashboard,
     group: 'Overview',
-    available: true,
   },
   {
     id: 'owner-dashboard',
@@ -48,18 +44,19 @@ export const navItems: NavItem[] = [
     roles: ['OWNER'],
     icon: LayoutDashboard,
     group: 'Overview',
-    available: true,
   },
-  {
-    id: 'design-system',
-    label: 'Design System',
-    path: '/design-system',
-    roles: allRoles,
-    icon: Palette,
-    group: 'Overview',
-    available: import.meta.env.DEV,
-    phase: 'Development preview',
-  },
+  ...(import.meta.env.DEV
+    ? [
+        {
+          id: 'design-system',
+          label: 'Design System',
+          path: '/design-system',
+          roles: allRoles,
+          icon: Palette,
+          group: 'Overview' as const,
+        },
+      ]
+    : []),
   {
     id: 'operations',
     label: 'Parking Operations',
@@ -67,7 +64,6 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: Car,
     group: 'Operations',
-    available: true,
   },
   {
     id: 'vehicles',
@@ -76,7 +72,6 @@ export const navItems: NavItem[] = [
     roles: allRoles,
     icon: ClipboardList,
     group: 'Operations',
-    available: true,
   },
   {
     id: 'tickets',
@@ -85,7 +80,6 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: Ticket,
     group: 'Operations',
-    available: true,
   },
   {
     id: 'checkout',
@@ -94,7 +88,6 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: CreditCard,
     group: 'Operations',
-    available: true,
   },
   {
     id: 'parking-lots',
@@ -103,17 +96,6 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: Building2,
     group: 'Management',
-    available: true,
-  },
-  {
-    id: 'pricing',
-    label: 'Pricing',
-    path: '/pricing-rules',
-    roles: staffRoles,
-    icon: Tag,
-    group: 'Management',
-    available: false,
-    phase: 'Phase 5',
   },
   {
     id: 'users',
@@ -122,7 +104,6 @@ export const navItems: NavItem[] = [
     roles: ['ADMIN'],
     icon: Users,
     group: 'Management',
-    available: true,
   },
   {
     id: 'payments',
@@ -131,7 +112,6 @@ export const navItems: NavItem[] = [
     roles: allRoles,
     icon: CreditCard,
     group: 'Financial',
-    available: true,
   },
   {
     id: 'wallet',
@@ -140,7 +120,6 @@ export const navItems: NavItem[] = [
     roles: ['OWNER'],
     icon: Wallet,
     group: 'Personal',
-    available: true,
   },
   {
     id: 'reports',
@@ -149,7 +128,6 @@ export const navItems: NavItem[] = [
     roles: staffRoles,
     icon: BarChart3,
     group: 'Insights',
-    available: true,
   },
 ];
 

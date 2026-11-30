@@ -162,7 +162,7 @@ export function OwnerDashboardPage() {
 
       <DashboardSection
         title="Wallet activity"
-        description="Deposits, parking deductions and refunds"
+        description="Backend-recorded wallet transactions"
         loading={dashboard.transactions.isLoading}
         error={dashboard.transactions.error}
         onRetry={() => void dashboard.transactions.refetch()}

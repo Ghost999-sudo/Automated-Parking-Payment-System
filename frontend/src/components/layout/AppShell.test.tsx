@@ -38,7 +38,28 @@ describe('AppShell', () => {
     expect(within(navigation).getByRole('link', { name: /dashboard/i })).toBeInTheDocument();
     expect(within(navigation).getByText('Users')).toBeInTheDocument();
     expect(within(navigation).queryByText('My Wallet')).not.toBeInTheDocument();
-    expect(within(navigation).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Users' })).toHaveAttribute(
+      'href',
+      '/users',
+    );
+    expect(screen.queryByRole('button', { name: 'Notifications' })).not.toBeInTheDocument();
+  });
+
+  it('does not render placeholder or disabled navigation entries', () => {
+    renderShell(admin);
+
+    const navigation = screen.getByRole('navigation', { name: 'Primary' });
+    const links = within(navigation).getAllByRole('link');
+
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href');
+      expect(link.getAttribute('href')).not.toBe('#');
+    }
+    expect(within(navigation).queryByRole('link', { name: /pricing/i })).not.toBeInTheDocument();
+    expect(within(navigation).queryByText(/phase \d/i)).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('Soon')).not.toBeInTheDocument();
+    expect(navigation.querySelector('[aria-disabled="true"]')).toBeNull();
   });
 
   it('shows owner-specific navigation', () => {

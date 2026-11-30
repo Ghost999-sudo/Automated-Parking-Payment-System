@@ -1,6 +1,7 @@
 import { Badge, type BadgeTone } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardSection } from '@/features/dashboard/components/DashboardSection';
 import { humanizeStatus } from '@/features/dashboard/utils/status';
@@ -9,6 +10,7 @@ import { ROLE_LABELS } from '@/lib/auth/roles';
 import { formatDateTime } from '@/lib/format';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useUser } from '../hooks/useUser';
 import { userService } from '../services/userService';
@@ -38,6 +40,7 @@ export function UserDetailPage() {
   const validId = Number.isInteger(userId) && userId > 0 ? userId : null;
   const userQuery = useUser(validId);
   const data = userQuery.data;
+  const [confirmStatus, setConfirmStatus] = useState<UserStatus | null>(null);
 
   const statusMutation = useMutation({
     mutationFn: (status: UserStatus) => userService.changeStatus(validId as number, { status }),
@@ -135,7 +138,7 @@ export function UserDetailPage() {
                 variant={nextStatus === 'INACTIVE' ? 'danger' : 'secondary'}
                 loading={statusMutation.isPending}
                 disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate(nextStatus)}
+                onClick={() => setConfirmStatus(nextStatus)}
               >
                 {nextStatus === 'INACTIVE' ? 'Deactivate user' : 'Activate user'}
               </Button>
@@ -146,6 +149,38 @@ export function UserDetailPage() {
               )}
             </div>
           )}
+
+          <Modal
+            open={confirmStatus !== null}
+            onClose={() => setConfirmStatus(null)}
+            title={confirmStatus === 'INACTIVE' ? 'Deactivate this user?' : 'Activate this user?'}
+            description="The backend remains authoritative for the status change."
+            footer={
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => setConfirmStatus(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant={confirmStatus === 'INACTIVE' ? 'danger' : 'secondary'}
+                  loading={statusMutation.isPending}
+                  disabled={statusMutation.isPending}
+                  onClick={() => {
+                    const status = confirmStatus;
+                    setConfirmStatus(null);
+                    if (status) statusMutation.mutate(status);
+                  }}
+                >
+                  {confirmStatus === 'INACTIVE' ? 'Deactivate user' : 'Activate user'}
+                </Button>
+              </div>
+            }
+          >
+            <p className="text-sm text-slate-600">
+              {confirmStatus === 'INACTIVE'
+                ? `This will prevent ${data.fullName} from signing in while the account is inactive.`
+                : `This will allow ${data.fullName} to sign in again if their credentials are valid.`}
+            </p>
+          </Modal>
         </Card>
       )}
 

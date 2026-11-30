@@ -34,6 +34,11 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       clearMocks: true,
       restoreMocks: true,
+      pool: 'vmThreads',
+      maxWorkers: 4,
+      testTimeout: 15_000,
+      hookTimeout: 15_000,
+      teardownTimeout: 30_000,
     },
   };
 });

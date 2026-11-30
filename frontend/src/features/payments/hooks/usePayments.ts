@@ -13,7 +13,7 @@ export interface PaymentHistoryFilters {
   page: number;
 }
 
-export function usePayments(filters: PaymentHistoryFilters) {
+export function usePayments(filters: PaymentHistoryFilters, enabled = true) {
   const payments = useQuery({
     queryKey: ['payments', 'list', filters],
     queryFn: () =>
@@ -24,7 +24,8 @@ export function usePayments(filters: PaymentHistoryFilters) {
         size: PAYMENT_PAGE_SIZE,
         sort: filters.sort || PAYMENT_HISTORY_SORT,
       }),
+    enabled,
   });
 
-  return { payments, items: payments.data?.items ?? [] };
+  return { payments, items: enabled ? (payments.data?.items ?? []) : [] };
 }

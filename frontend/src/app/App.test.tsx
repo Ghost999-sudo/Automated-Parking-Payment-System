@@ -21,7 +21,8 @@ import { userService } from '@/features/users/services/userService';
 import { vehicleService } from '@/features/vehicles/services/vehicleService';
 import { walletService } from '@/features/wallet/services/walletService';
 import { writeAuthToken } from '@/lib/auth/storage';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -48,6 +49,17 @@ vi.mock('@/features/dashboard/services/dashboardService', () => ({
     getWalletTransactions: vi.fn(),
   },
 }));
+
+vi.mock('@/features/dashboard/pages/StaffDashboardPage', async () => {
+  const { useAuth } = await import('@/features/auth/authContext');
+
+  return {
+    StaffDashboardPage: () => {
+      const { user } = useAuth();
+      return <h1>{user?.role === 'ATTENDANT' ? 'Attendant dashboard' : 'Parking overview'}</h1>;
+    },
+  };
+});
 
 vi.mock('@/features/vehicles/services/vehicleService', () => ({
   vehicleService: {
@@ -612,6 +624,27 @@ describe('App', () => {
     expect(await findHeading(/^users$/i)).toBeInTheDocument();
     expect(await screen.findByText('Managed User')).toBeInTheDocument();
     expect(mockedUserService.list).toHaveBeenCalled();
+  });
+
+  it('requires confirmation before changing a user status', async () => {
+    const user = userEvent.setup();
+    writeAuthToken('jwt-token');
+    mockedAuthService.getCurrentUser.mockResolvedValue(adminUser);
+    mockedUserService.changeStatus.mockResolvedValue(managedUser);
+
+    renderAt('/users/7');
+
+    expect(await findHeading(/managed user/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /deactivate user/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: /deactivate this user/i });
+    expect(mockedUserService.changeStatus).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: /deactivate user/i }));
+
+    await waitFor(() => {
+      expect(mockedUserService.changeStatus).toHaveBeenCalledWith(7, { status: 'INACTIVE' });
+    });
   });
 
   it('redirects an attendant away from user management', async () => {

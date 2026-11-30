@@ -1,3 +1,4 @@
+import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { humanizeStatus, SESSION_STATUS_TONES } from '@/features/dashboard/utils/status';
 import { Badge } from '@/components/common/Badge';
@@ -8,6 +9,8 @@ export interface FeeBreakdownProps {
   quote: CheckoutQuoteResponse;
   outstanding: OutstandingPaymentResponse | null | undefined;
   outstandingLoading?: boolean;
+  outstandingErrorMessage?: string | null;
+  onOutstandingRetry?: () => void;
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -23,6 +26,8 @@ export function FeeBreakdown({
   quote,
   outstanding,
   outstandingLoading = false,
+  outstandingErrorMessage,
+  onOutstandingRetry,
 }: FeeBreakdownProps) {
   return (
     <Card
@@ -52,6 +57,17 @@ export function FeeBreakdown({
       <div className="mt-4 rounded-control bg-surface-muted px-4 py-3">
         {outstandingLoading ? (
           <p className="text-sm text-slate-600">Loading backend outstanding balance…</p>
+        ) : outstandingErrorMessage ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert" className="text-sm text-danger-700">
+              {outstandingErrorMessage}
+            </p>
+            {onOutstandingRetry && (
+              <Button variant="secondary" size="sm" onClick={onOutstandingRetry}>
+                Retry balance
+              </Button>
+            )}
+          </div>
         ) : outstanding ? (
           <dl className="grid gap-2 sm:grid-cols-3">
             <div>

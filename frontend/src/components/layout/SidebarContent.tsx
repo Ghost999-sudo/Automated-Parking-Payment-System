@@ -1,5 +1,4 @@
 import { getNavigationForRole, type NavItem } from '@/app/navigation/navItems';
-import { Badge } from '@/components/common/Badge';
 import { ROLE_LABELS } from '@/lib/auth/roles';
 import { cn } from '@/utils/cn';
 import { Car } from 'lucide-react';
@@ -15,7 +14,6 @@ const itemStyles = {
   base: 'flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors',
   active: 'bg-brand-600/20 text-white',
   idle: 'text-slate-300 hover:bg-white/5 hover:text-white',
-  disabled: 'cursor-not-allowed text-slate-500',
 };
 
 function NavigationItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -26,30 +24,6 @@ function NavigationItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =
       ? pathname === '/'
       : pathname === item.path || pathname.startsWith(`${item.path}/`);
 
-  const content = (
-    <>
-      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-      <span className="truncate">{item.label}</span>
-      {!item.available && (
-        <Badge tone="neutral" className="ml-auto px-1.5 py-0.5 text-[10px]">
-          {item.phase ?? 'Soon'}
-        </Badge>
-      )}
-    </>
-  );
-
-  if (!item.available) {
-    return (
-      <span
-        aria-disabled="true"
-        title={`Available in ${item.phase ?? 'a future phase'}`}
-        className={cn(itemStyles.base, itemStyles.disabled)}
-      >
-        {content}
-      </span>
-    );
-  }
-
   return (
     <NavLink
       to={item.path}
@@ -57,7 +31,8 @@ function NavigationItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =
       onClick={onNavigate}
       className={cn(itemStyles.base, isActive ? itemStyles.active : itemStyles.idle)}
     >
-      {content}
+      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <span className="truncate">{item.label}</span>
     </NavLink>
   );
 }

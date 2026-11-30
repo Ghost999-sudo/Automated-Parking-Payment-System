@@ -152,6 +152,15 @@ export function CheckoutPage() {
   const quoteErrorMessage = quotes.quote.error
     ? checkoutServerMessage(quotes.quote.error, 'The checkout quote could not be created.')
     : null;
+  const estimateErrorMessage = quotes.estimate.error
+    ? checkoutServerMessage(quotes.estimate.error, 'The fee estimate could not be loaded.')
+    : null;
+  const outstandingErrorMessage = outstanding.error
+    ? checkoutServerMessage(outstanding.error, 'The outstanding balance could not be loaded.')
+    : null;
+  const paymentAttemptsErrorMessage = sessionPayments.payments.error
+    ? checkoutServerMessage(sessionPayments.payments.error, 'Payment attempts could not be loaded.')
+    : null;
   const paymentErrorMessage =
     payments.recordCash.error || payments.initiateMpesa.error
       ? checkoutServerMessage(
@@ -326,17 +335,36 @@ export function CheckoutPage() {
             >
               {session.status === 'AWAITING_PAYMENT' ? 'Refresh quote' : 'Start checkout quote'}
             </Button>
-            <p className="text-xs text-slate-500">
-              A read-only estimate from the same backend calculator is shown before quoting:{' '}
-              <span className="font-semibold text-ink-900">
-                {quotes.estimate.isSuccess
-                  ? formatCurrency(quotes.estimate.data.quotedFee, quotes.estimate.data.currency)
-                  : quotes.estimate.isLoading
-                    ? 'loading…'
-                    : 'unavailable'}
-              </span>
-              .
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-slate-500">
+                A read-only estimate from the same backend calculator is shown before quoting:{' '}
+                <span className="font-semibold text-ink-900">
+                  {quotes.estimate.isSuccess
+                    ? formatCurrency(quotes.estimate.data.quotedFee, quotes.estimate.data.currency)
+                    : quotes.estimate.isLoading
+                      ? 'loading…'
+                      : estimateErrorMessage
+                        ? 'not loaded'
+                        : 'unavailable'}
+                </span>
+                .
+              </p>
+              {estimateErrorMessage && (
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <p role="alert" className="text-xs text-danger-700">
+                    {estimateErrorMessage}
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={quotes.estimate.isFetching && !quotes.estimate.isLoading}
+                    onClick={() => void quotes.estimate.refetch()}
+                  >
+                    Retry estimate
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         </Card>
       )}
@@ -347,6 +375,8 @@ export function CheckoutPage() {
             quote={quote}
             outstanding={outstanding.data}
             outstandingLoading={outstanding.isLoading}
+            outstandingErrorMessage={outstandingErrorMessage}
+            onOutstandingRetry={() => void outstanding.refetch()}
           />
 
           <PaymentMethodPicker
@@ -406,11 +436,27 @@ export function CheckoutPage() {
           </Card>
 
           <Card title="Payment attempts" description="Backend payment records for this session.">
+            {paymentAttemptsErrorMessage && (
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <p role="alert" className="text-sm text-danger-700">
+                  {paymentAttemptsErrorMessage}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={sessionPayments.payments.isFetching}
+                  onClick={() => void sessionPayments.payments.refetch()}
+                >
+                  Retry payment history
+                </Button>
+              </div>
+            )}
             <DataTable
               columns={paymentColumns}
               data={sessionPayments.items}
               getRowId={(row) => row.paymentId}
               caption="Checkout payment attempts"
+              loading={sessionPayments.payments.isLoading}
             />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
